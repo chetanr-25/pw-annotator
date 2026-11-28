@@ -1,0 +1,10 @@
+faster-whisper
+pillow
+numpy
+opencv-python
+pycairo
+easyocr
+hershey-fonts
+pydantic
+python-dotenv
+google-genai
