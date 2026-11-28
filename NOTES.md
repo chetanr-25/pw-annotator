@@ -1,5 +1,35 @@
 # PW-Annotator — Design Notes
 
+## Phase 4: Annotation Planning & Coordinate Resolution (2026-11-28)
+
+### Key Decisions & Architecture
+
+1. **Multimodal LLM Integration & System Prompt**:
+   - Integrated Google Gemini via `google-genai` SDK with multimodal context (background slide image, OCR lines and tokens, spatial free-zone metadata, word-level audio transcript).
+   - Injected the verbatim `SYSTEM_PROMPT` establishing whiteboard teaching guidelines: highlight givens, write formulas/steps top-to-bottom, circle/tick final answer, maximum 12 events.
+   - Designed 3-attempt retry loop that feeds Pydantic validation failures directly back to the model for self-correction.
+   - Configurable model via `GEMINI_MODEL` (default `gemini-2.5-flash`) or CLI `--model`.
+
+2. **Schema & Strict Targeting Rules**:
+   - Events are strictly bifurcated:
+     - Target-based: `highlight`, `underline`, `circle`, `box`, `arrow`, `tick` MUST reference an existing region ID from `regions.json` and CANNOT reference a zone.
+     - Zone-based: `write`, `draw` MUST reference a free-zone ID from `free_zones.json` and CANNOT reference a target region.
+   - All drawing primitives use a normalized local `[0, 100]` coordinate system. The LLM never calculates or outputs absolute pixel coordinates.
+   - Anchor timestamps (`t_start`) are strictly pinned to `transcript.json` word start times via `anchor_word_index`.
+
+3. **Coordinate Resolution Engine**:
+   - `resolve_coordinates()` maps target region IDs to reviewed pixel bounding boxes.
+   - For zone-based events, maps `[0, 100]` local coordinates proportionally to `[zx1, zy1, zx2, zy2]` in pixel space:
+     `px = zx1 + (lx / 100.0) * (zx2 - zx1)`
+     `py = zy1 + (ly / 100.0) * (zy2 - zy1)`
+   - LLM local coordinates and resolved pixel coordinates are stored cleanly and separately (`resolved_bbox`, `resolved_position`, `resolved_primitives`).
+
+4. **Deterministic Manual Fallback**:
+   - Created `build/annotations.manual.json` matching the teacher's exact narration (8 events: Point A highlight, (4,6) highlight, distance formula, substitution, calculation steps, final value, and Option C selection).
+   - Run via `--fallback` without calling the API or requiring network access.
+
+---
+
 ## Phase 3: Image Analysis, OCR & Free-Zone Detection (2026-11-28)
 
 ### Key Decisions & Findings

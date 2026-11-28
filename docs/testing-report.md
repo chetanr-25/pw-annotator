@@ -18,7 +18,23 @@ This report details the execution environment, package compatibility, and testin
 
 ---
 
-## 2. Phase 3 Image Analysis, OCR & Free-Zone Detection
+## 2. Phase 4 Annotation Planning Verification
+
+### Test Suite Execution (`tests/test_planner.py`)
+- **Event Schema Acceptance**: Verified valid target-based (`highlight`, `tick`) and zone-based (`write`, `draw`) events.
+- **Structural Rejections**: Tested rejection of invalid event types, duplicate event IDs, and missing target/zone fields.
+- **Transcript Synchronization**: Verified that `anchor_word_index` bounds are strictly checked and `t_start` matches the triggering word timestamp.
+- **Coordinate Mapping**: Tested exact proportional transformation from local `[0, 100]` zone coordinates to absolute slide pixel coordinates.
+- **Drawing Primitives**: Validated schema for `line`, `circle`, `label`, `point`, `axis`, and `polygon`.
+- **Constraint Enforcement**: Confirmed rejection when event count exceeds the 12-event ceiling.
+- **Offline Fallback & Error Handling**: Confirmed `--fallback` loads `build/annotations.manual.json` and produces complete `build/annotations.json` without API calls. Malformed and non-existent fallback files raise clear exceptions.
+- **Gemini Multimodal Mock**: Verified automated 3-attempt retry loop recovers from malformed model responses.
+
+Total tests across project: **26 tests passing in 1.02s**.
+
+---
+
+## 3. Phase 3 Image Analysis, OCR & Free-Zone Detection
 
 ### OCR Line-Level Detections (`build/regions.json`)
 | ID | Text | Bounding Box `[x1, y1, x2, y2]` | Confidence |

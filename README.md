@@ -85,6 +85,24 @@ pw-annotator/
 
 ## 5. Usage Instructions
 
+### Phase 4: Annotation Planning
+Generate a synchronized annotation plan from slide, OCR regions, free zones, and audio transcript:
+```bash
+# Using Google Gemini API (Multimodal LLM)
+python -m src.planner
+
+# Using offline manual fallback (No API key required)
+python -m src.planner --fallback
+```
+
+Key features:
+- **Multimodal Context**: Ingests background image, line/token OCR regions, free zones, and word-level timestamps.
+- **ID-Based Targeting**: Never outputs pixel coordinates; references region IDs (for highlights/ticks) or free-zone IDs (for write/draw).
+- **Local Coordinate System**: Drawing primitives and text placement use local `[0, 100]` coordinates within the chosen free zone.
+- **Coordinate Resolution**: Deterministically resolves target regions and local coordinates to absolute image pixel bounding boxes.
+- **Resilient Retry Loop**: Automatically retries up to 3 times feeding exact Pydantic schema validation errors back to Gemini.
+- **Offline Fallback**: `build/annotations.manual.json` enables testing and deterministic execution without internet or API credentials.
+
 ### Phase 3: Image Analysis & Free-Zone Detection
 To detect text regions, line/token hierarchy, and free writable zones:
 ```bash

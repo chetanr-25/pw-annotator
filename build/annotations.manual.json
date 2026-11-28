@@ -1,0 +1,129 @@
+{
+  "events": [
+    {
+      "id": "evt_1",
+      "type": "highlight",
+      "anchor_word_index": 13,
+      "t_start": 5.43,
+      "t_end": 6.8,
+      "target": "r1_t7",
+      "text": "Point A",
+      "style": {
+        "color": "#FFE600",
+        "alpha": 0.4
+      }
+    },
+    {
+      "id": "evt_2",
+      "type": "highlight",
+      "anchor_word_index": 17,
+      "t_start": 7.39,
+      "t_end": 8.6,
+      "target": "r1_t11",
+      "text": "Point (4, 6)",
+      "style": {
+        "color": "#FFE600",
+        "alpha": 0.4
+      }
+    },
+    {
+      "id": "evt_3",
+      "type": "write",
+      "anchor_word_index": 41,
+      "t_start": 17.07,
+      "t_end": 22.5,
+      "zone": "free_1",
+      "text": "d = √[(x₂ - x₁)² + (y₂ - y₁)²]",
+      "local_position": [
+        5.0,
+        6.0
+      ],
+      "style": {
+        "color": "#004080",
+        "font_size": 22
+      }
+    },
+    {
+      "id": "evt_4",
+      "type": "write",
+      "anchor_word_index": 73,
+      "t_start": 30.97,
+      "t_end": 36.5,
+      "zone": "free_1",
+      "text": "d = √[(4 - 1)² + (6 - 2)²]",
+      "local_position": [
+        5.0,
+        24.0
+      ],
+      "style": {
+        "color": "#004080",
+        "font_size": 22
+      }
+    },
+    {
+      "id": "evt_5",
+      "type": "write",
+      "anchor_word_index": 106,
+      "t_start": 45.49,
+      "t_end": 51.5,
+      "zone": "free_1",
+      "text": "d = √(3² + 4²)",
+      "local_position": [
+        5.0,
+        42.0
+      ],
+      "style": {
+        "color": "#004080",
+        "font_size": 22
+      }
+    },
+    {
+      "id": "evt_6",
+      "type": "write",
+      "anchor_word_index": 124,
+      "t_start": 53.53,
+      "t_end": 57.5,
+      "zone": "free_1",
+      "text": "d = √(9 + 16) = √25",
+      "local_position": [
+        5.0,
+        60.0
+      ],
+      "style": {
+        "color": "#004080",
+        "font_size": 22
+      }
+    },
+    {
+      "id": "evt_7",
+      "type": "write",
+      "anchor_word_index": 139,
+      "t_start": 60.41,
+      "t_end": 64.0,
+      "zone": "free_1",
+      "text": "d = 5 units",
+      "local_position": [
+        5.0,
+        78.0
+      ],
+      "style": {
+        "color": "#008020",
+        "font_size": 24,
+        "bold": true
+      }
+    },
+    {
+      "id": "evt_8",
+      "type": "tick",
+      "anchor_word_index": 150,
+      "t_start": 65.37,
+      "t_end": 67.5,
+      "target": "r4",
+      "text": "Correct Option (C)",
+      "style": {
+        "color": "#009900",
+        "stroke_width": 3
+      }
+    }
+  ]
+}

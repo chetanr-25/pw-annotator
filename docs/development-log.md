@@ -1,5 +1,38 @@
 # Development Log
 
+## 2026-11-28 — Phase 4: Annotation Planning & Coordinate Resolution
+
+### Activities & Deliverables
+- **Multimodal LLM Integration (`src/planner.py`)**:
+  - Implemented Gemini API multimodal integration via `google-genai` SDK (`genai.Client`).
+  - Inputs payload: `inputs/background.png`, line/token OCR regions (`build/regions.json`), free zones with pairwise compatibility (`build/free_zones.json`), and word-level timestamps (`build/transcript.json`).
+  - Implemented 3-attempt automated retry loop feeding Pydantic validation errors back to the model if schema constraints fail.
+  - Model name is fully configurable via CLI `--model` or `GEMINI_MODEL` environment variable (default `gemini-2.5-flash`).
+
+- **Pydantic Event Schema & Validation**:
+  - Supported event types: `highlight`, `underline`, `circle`, `box`, `arrow`, `write`, `draw`, `tick`.
+  - Enforced strict ID-based targeting:
+    - Target-based events (`highlight`, `tick`, etc.) require `target` from `regions.json` and forbid `zone`.
+    - Zone-based events (`write`, `draw`) require `zone` from `free_zones.json` and forbid `target`.
+  - Enforced chronological constraints: `t_end > t_start`, `anchor_word_index` bounds check, and `t_start` matching transcript word start timestamp.
+  - Enforced event count limit of at most 12 events.
+  - Drawing primitives supported in local `[0, 100]` coordinate system: `line`, `circle`, `label`, `point`, `axis`, `polygon`.
+
+- **Coordinate Resolution Engine**:
+  - Implemented `resolve_coordinates()`: converts relative/local references into absolute pixel bounding boxes (`resolved_bbox`, `resolved_position`, `resolved_primitives`).
+  - Target-based events map directly to OCR region bounding boxes.
+  - Zone-based events proportionally project local `[0, 100]` coordinates into the target free-zone pixel coordinates without altering original LLM outputs.
+
+- **Offline Manual Fallback (`--fallback`)**:
+  - Created `build/annotations.manual.json` containing 8 teacher solution steps matching transcript narration.
+  - Validates and resolves identically to the LLM pipeline without requiring network access or API credentials.
+
+- **Automated Test Suite (`tests/test_planner.py`)**:
+  - Implemented 14 test cases covering valid events, invalid types, duplicate IDs, missing target/zone, anchor word timestamp alignment, coordinate resolution, primitive validation, >12 event rejection, manual fallback execution, malformed file handling, and Gemini mock retry loop.
+  - Full test suite: 26 tests passing in 1.02s.
+
+---
+
 ## 2026-11-28 — Phase 3: Image Analysis, OCR & Free-Zone Detection
 
 ### Activities & Deliverables

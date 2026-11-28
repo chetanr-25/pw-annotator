@@ -1,16 +1,272 @@
 {
+  "planning_mode": "manual_fallback",
+  "image_dimensions": {
+    "width": 1024,
+    "height": 570
+  },
+  "transcript_metadata": {
+    "duration": 70.81,
+    "word_count": 159,
+    "language": "en"
+  },
+  "referenced_regions": [
+    "r1_t11",
+    "r1_t7",
+    "r4"
+  ],
+  "referenced_zones": [
+    "free_1"
+  ],
   "events": [
     {
-      "id": "highlight_question_line_1",
+      "id": "evt_1",
       "type": "highlight",
-      "t_start": 2.0,
-      "t_end": 3.5,
-      "bbox": [22.0, 48.0, 716.0, 92.0],
-      "text": "Find the distance between the points A (1, 2) and (4, 6).",
-      "color": "#FFE500",
-      "params": {
+      "anchor_word_index": 13,
+      "t_start": 5.43,
+      "t_end": 6.8,
+      "target": "r1_t7",
+      "zone": null,
+      "text": "Point A",
+      "duration": 1.37,
+      "style": {
+        "color": "#FFE600",
         "alpha": 0.4
-      }
+      },
+      "primitives": null,
+      "local_position": null,
+      "resolved_bbox": [
+        481.5,
+        49.0,
+        493.9,
+        92.0
+      ]
+    },
+    {
+      "id": "evt_2",
+      "type": "highlight",
+      "anchor_word_index": 17,
+      "t_start": 7.39,
+      "t_end": 8.6,
+      "target": "r1_t11",
+      "zone": null,
+      "text": "Point (4, 6)",
+      "duration": 1.21,
+      "style": {
+        "color": "#FFE600",
+        "alpha": 0.4
+      },
+      "primitives": null,
+      "local_position": null,
+      "resolved_bbox": [
+        642.6,
+        49.0,
+        717.0,
+        92.0
+      ]
+    },
+    {
+      "id": "evt_3",
+      "type": "write",
+      "anchor_word_index": 41,
+      "t_start": 17.07,
+      "t_end": 22.5,
+      "target": null,
+      "zone": "free_1",
+      "text": "d = √[(x₂ - x₁)² + (y₂ - y₁)²]",
+      "duration": 5.43,
+      "style": {
+        "color": "#004080",
+        "font_size": 22
+      },
+      "primitives": null,
+      "local_position": [
+        5.0,
+        6.0
+      ],
+      "resolved_zone_bbox": [
+        200.0,
+        160.0,
+        1000.0,
+        550.0
+      ],
+      "resolved_position": [
+        240.0,
+        183.4
+      ],
+      "resolved_bbox": [
+        240.0,
+        183.4,
+        600.0,
+        211.4
+      ]
+    },
+    {
+      "id": "evt_4",
+      "type": "write",
+      "anchor_word_index": 73,
+      "t_start": 30.97,
+      "t_end": 36.5,
+      "target": null,
+      "zone": "free_1",
+      "text": "d = √[(4 - 1)² + (6 - 2)²]",
+      "duration": 5.53,
+      "style": {
+        "color": "#004080",
+        "font_size": 22
+      },
+      "primitives": null,
+      "local_position": [
+        5.0,
+        24.0
+      ],
+      "resolved_zone_bbox": [
+        200.0,
+        160.0,
+        1000.0,
+        550.0
+      ],
+      "resolved_position": [
+        240.0,
+        253.6
+      ],
+      "resolved_bbox": [
+        240.0,
+        253.6,
+        552.0,
+        281.6
+      ]
+    },
+    {
+      "id": "evt_5",
+      "type": "write",
+      "anchor_word_index": 106,
+      "t_start": 45.49,
+      "t_end": 51.5,
+      "target": null,
+      "zone": "free_1",
+      "text": "d = √(3² + 4²)",
+      "duration": 6.01,
+      "style": {
+        "color": "#004080",
+        "font_size": 22
+      },
+      "primitives": null,
+      "local_position": [
+        5.0,
+        42.0
+      ],
+      "resolved_zone_bbox": [
+        200.0,
+        160.0,
+        1000.0,
+        550.0
+      ],
+      "resolved_position": [
+        240.0,
+        323.8
+      ],
+      "resolved_bbox": [
+        240.0,
+        323.8,
+        408.0,
+        351.8
+      ]
+    },
+    {
+      "id": "evt_6",
+      "type": "write",
+      "anchor_word_index": 124,
+      "t_start": 53.53,
+      "t_end": 57.5,
+      "target": null,
+      "zone": "free_1",
+      "text": "d = √(9 + 16) = √25",
+      "duration": 3.97,
+      "style": {
+        "color": "#004080",
+        "font_size": 22
+      },
+      "primitives": null,
+      "local_position": [
+        5.0,
+        60.0
+      ],
+      "resolved_zone_bbox": [
+        200.0,
+        160.0,
+        1000.0,
+        550.0
+      ],
+      "resolved_position": [
+        240.0,
+        394.0
+      ],
+      "resolved_bbox": [
+        240.0,
+        394.0,
+        468.0,
+        422.0
+      ]
+    },
+    {
+      "id": "evt_7",
+      "type": "write",
+      "anchor_word_index": 139,
+      "t_start": 60.41,
+      "t_end": 64.0,
+      "target": null,
+      "zone": "free_1",
+      "text": "d = 5 units",
+      "duration": 3.59,
+      "style": {
+        "color": "#008020",
+        "font_size": 24,
+        "bold": true
+      },
+      "primitives": null,
+      "local_position": [
+        5.0,
+        78.0
+      ],
+      "resolved_zone_bbox": [
+        200.0,
+        160.0,
+        1000.0,
+        550.0
+      ],
+      "resolved_position": [
+        240.0,
+        464.2
+      ],
+      "resolved_bbox": [
+        240.0,
+        464.2,
+        372.0,
+        492.2
+      ]
+    },
+    {
+      "id": "evt_8",
+      "type": "tick",
+      "anchor_word_index": 150,
+      "t_start": 65.37,
+      "t_end": 67.5,
+      "target": "r4",
+      "zone": null,
+      "text": "Correct Option (C)",
+      "duration": 2.13,
+      "style": {
+        "color": "#009900",
+        "stroke_width": 3
+      },
+      "primitives": null,
+      "local_position": null,
+      "resolved_bbox": [
+        23.0,
+        195.0,
+        159.0,
+        233.0
+      ]
     }
   ]
 }
