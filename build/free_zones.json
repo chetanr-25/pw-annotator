@@ -10,7 +10,6 @@
     "hint": "right_of_options",
     "area": 312000,
     "is_alternative_workspace": true,
-    "usage_rule": "Candidate zones are mutually exclusive alternatives. Overlapping zones must not be used simultaneously.",
     "overlaps_with": [
       {
         "zone_id": "free_2",
@@ -26,7 +25,11 @@
         "overlap_pct_other": 81.88,
         "relationship": "partial_overlap"
       }
-    ]
+    ],
+    "compatible_with": [
+      "free_3"
+    ],
+    "usage_rule": "Non-overlapping zones (free_3) can be used simultaneously. Overlapping zones (free_2) must not be used concurrently in intersecting regions."
   },
   {
     "id": "free_2",
@@ -39,7 +42,6 @@
     "hint": "bottom_spanning_workspace",
     "area": 239365,
     "is_alternative_workspace": true,
-    "usage_rule": "Candidate zones are mutually exclusive alternatives. Overlapping zones must not be used simultaneously.",
     "overlaps_with": [
       {
         "zone_id": "free_1",
@@ -69,7 +71,9 @@
         "overlap_pct_other": 100.0,
         "relationship": "superset"
       }
-    ]
+    ],
+    "compatible_with": [],
+    "usage_rule": "Non-overlapping zones (none) can be used simultaneously. Overlapping zones (free_1, free_3) must not be used concurrently in intersecting regions."
   },
   {
     "id": "free_3",
@@ -82,7 +86,6 @@
     "hint": "below_options",
     "area": 41160,
     "is_alternative_workspace": true,
-    "usage_rule": "Candidate zones are mutually exclusive alternatives. Overlapping zones must not be used simultaneously.",
     "overlaps_with": [
       {
         "zone_id": "free_2",
@@ -98,6 +101,10 @@
         "overlap_pct_other": 17.2,
         "relationship": "subset"
       }
-    ]
+    ],
+    "compatible_with": [
+      "free_1"
+    ],
+    "usage_rule": "Non-overlapping zones (free_1) can be used simultaneously. Overlapping zones (free_2) must not be used concurrently in intersecting regions."
   }
 ]

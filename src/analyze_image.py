@@ -314,7 +314,6 @@ def detect_free_zones(
     # Calculate pairwise overlaps and containment relationships
     for i, z1 in enumerate(candidate_zones):
         z1["is_alternative_workspace"] = True
-        z1["usage_rule"] = "Candidate zones are mutually exclusive alternatives. Overlapping zones must not be used simultaneously."
         z1["overlaps_with"] = []
 
         ax1, ay1, ax2, ay2 = z1["bbox"]
@@ -354,6 +353,17 @@ def detect_free_zones(
                     "relationship": relationship,
                 })
 
+        overlapping_ids = [item["zone_id"] for item in z1["overlaps_with"]]
+        compatible_ids = [z2["id"] for j, z2 in enumerate(candidate_zones) if j != i and z2["id"] not in overlapping_ids]
+        z1["compatible_with"] = compatible_ids
+
+        compat_str = ", ".join(compatible_ids) if compatible_ids else "none"
+        overlap_str = ", ".join(overlapping_ids) if overlapping_ids else "none"
+        z1["usage_rule"] = (
+            f"Non-overlapping zones ({compat_str}) can be used simultaneously. "
+            f"Overlapping zones ({overlap_str}) must not be used concurrently in intersecting regions."
+        )
+
     return candidate_zones
 
 
@@ -381,21 +391,21 @@ def draw_debug_overlay(
             "fill": (210, 245, 210),
             "label_pos": (208, 175),
             "badge_title": "[1] free_1: right_of_options (312k px)",
-            "badge_sub": "Alternative A (62.8% overlaps free_2)",
+            "badge_sub": "Overlaps free_2; compatible with free_3",
         },
         "free_2": {
             "border": (180, 130, 20),    # Teal / Deep Cyan
             "fill": (245, 235, 210),
             "label_pos": (240, 322),
             "badge_title": "[2] free_2: bottom_wide (239k px)",
-            "badge_sub": "Alternative B (overlaps free_1; superset of free_3)",
+            "badge_sub": "Overlaps free_1; superset of free_3",
         },
         "free_3": {
             "border": (20, 110, 220),    # Amber / Warm Orange
             "fill": (205, 230, 255),
             "label_pos": (28, 322),
-            "badge_title": "[3] free_3: below_options",
-            "badge_sub": "(41k px - 100% in free_2)",
+            "badge_title": "[3] free_3: below_options (41k px)",
+            "badge_sub": "100% in free_2; compatible with free_1",
         },
     }
 
@@ -501,7 +511,7 @@ def draw_debug_overlay(
     # Legend Row 2: Free Zone Alternatives Explanatory Note
     cv2.putText(
         overlay,
-        "FREE ZONES: [1] Green (Right)  [2] Teal (Bottom Wide)  [3] Orange (Below Options)  *Alternatives, Not Additive!",
+        "FREE ZONES: [1] Green (Right)  [2] Teal (Bottom Wide)  [3] Orange (Below Options)  *(1 & 3 compatible; 2 overlaps 1 & 3)",
         (20, 36),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.34,

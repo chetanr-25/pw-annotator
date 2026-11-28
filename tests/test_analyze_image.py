@@ -171,7 +171,9 @@ class TestAnalyzeImage(unittest.TestCase):
             self.assertTrue(z.get("is_alternative_workspace"), f"Zone {z['id']} must be marked as alternative")
             self.assertIn("usage_rule", z)
             self.assertIn("overlaps_with", z)
+            self.assertIn("compatible_with", z)
             self.assertIsInstance(z["overlaps_with"], list)
+            self.assertIsInstance(z["compatible_with"], list)
 
         # Check free_1 and free_2 mutual overlap
         f1 = zones_by_id["free_1"]
@@ -181,6 +183,7 @@ class TestAnalyzeImage(unittest.TestCase):
         self.assertEqual(f1_with_f2["relationship"], "partial_overlap")
         self.assertGreater(f1_with_f2["overlap_area"], 150000)
         self.assertAlmostEqual(f1_with_f2["overlap_pct_self"], 62.82, delta=1.0)
+        self.assertIn("free_3", f1["compatible_with"], "free_1 and free_3 must be compatible (0% overlap)")
 
         # Check free_3 containment inside free_2
         f3 = zones_by_id["free_3"]
@@ -190,6 +193,7 @@ class TestAnalyzeImage(unittest.TestCase):
         self.assertEqual(f3_with_f2["relationship"], "subset", "free_3 must be identified as subset of free_2")
         self.assertEqual(f3_with_f2["overlap_pct_self"], 100.0, "free_3 is 100% contained in free_2")
         self.assertEqual(f3_with_f2["overlap_area"], f3["area"])
+        self.assertIn("free_1", f3["compatible_with"], "free_3 and free_1 must be compatible (0% overlap)")
 
         # Check free_2 superset of free_3
         f2 = zones_by_id["free_2"]
@@ -198,6 +202,7 @@ class TestAnalyzeImage(unittest.TestCase):
         f2_with_f3 = f2_overlaps["free_3"]
         self.assertEqual(f2_with_f3["relationship"], "superset", "free_2 must be identified as superset of free_3")
         self.assertEqual(f2_with_f3["overlap_area"], f3["area"])
+        self.assertEqual(f2["compatible_with"], [], "free_2 overlaps with all other candidate zones")
 
     def test_debug_overlay_created_and_valid(self):
         """Verify debug overlay exists with original image dimensions."""
@@ -206,6 +211,25 @@ class TestAnalyzeImage(unittest.TestCase):
         self.assertIsNotNone(img)
         h, w, _ = img.shape
         self.assertEqual((w, h), (1024, 570), "Overlay dimensions must match original 1024x570")
+
+    def test_inputs_regions_override_validity(self):
+        """Verify inputs/regions_override.json exists and preserves 5 reviewed lines and 23 tokens."""
+        override_file = "inputs/regions_override.json"
+        self.assertTrue(os.path.isfile(override_file), "inputs/regions_override.json must exist")
+        with open(override_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        self.assertIn("lines", data)
+        self.assertIn("tokens", data)
+        self.assertEqual(len(data["lines"]), 5, "Override must define 5 lines")
+        self.assertEqual(len(data["tokens"]), 23, "Override must define 23 tokens")
+
+        line_ids = [l["id"] for l in data["lines"]]
+        self.assertEqual(line_ids, ["r1", "r2", "r3", "r4", "r5"])
+
+        # Check all tokens reference valid parent lines
+        for t in data["tokens"]:
+            self.assertIn(t["parent_id"], line_ids)
 
 
 if __name__ == "__main__":

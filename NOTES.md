@@ -21,18 +21,19 @@
    - `free_1`: `right_of_options` (312,000 px², `[200.0, 160.0, 1000.0, 550.0]`) — Primary workspace to the right of options, below logo.
    - `free_2`: `bottom_spanning_workspace` (239,365 px², `[23.0, 305.0, 1000.0, 550.0]`) — Wide horizontal band across bottom half.
    - `free_3`: `below_options` (41,160 px², `[23.0, 305.0, 191.0, 550.0]`) — Note column underneath options on left.
-   - **Intersection & Containment Relationships**:
-     - `free_1` overlaps `free_2`: Intersection box `[200.0, 305.0, 1000.0, 550.0]`, area 196,000 px² (62.82% of `free_1`, 81.88% of `free_2`). They are mutually exclusive alternative workspaces!
+   - **Pairwise Overlap & Compatibility**:
+     - `free_1` overlaps `free_2`: Intersection box `[200.0, 305.0, 1000.0, 550.0]`, area 196,000 px² (62.82% of `free_1`, 81.88% of `free_2`). They cannot be used concurrently in this intersecting region.
      - `free_3` is fully contained in `free_2`: `relationship: "subset"`, overlap area 41,160 px² (100.0% of `free_3`, 17.20% of `free_2`).
-     - Added `overlaps_with`, `is_alternative_workspace: true`, and strict usage rules to `build/free_zones.json` to prevent LLM planner from treating them as cumulative independent areas.
+     - **Disjoint Compatibility**: `free_1` and `free_3` have **0% overlap** (`compatible_with: ["free_3"]` and `["free_1"]` respectively). They can be utilized simultaneously!
+     - Expressed usage rules on a pairwise basis in `build/free_zones.json` so non-overlapping combinations are fully permitted.
    - **Debug Overlay Refinement**:
-     - Redesigned debug overlay with distinct per-zone color coding (Green for `free_1`, Teal for `free_2`, Amber for `free_3`).
-     - Decoupled label positions with high-contrast white pill badges (`free_1` at top-right `(208, 175)`, `free_2` at center-right `(240, 322)`, `free_3` at left `(28, 322)`), eliminating label collision.
-     - Added 2-tier legend header card explaining region layers and highlighting that candidate zones are alternative workspaces.
+     - Distinct per-zone color coding: Green for `free_1`, Teal for `free_2`, Amber for `free_3`.
+     - Non-colliding white pill badges positioned at `(208, 175)` for `free_1`, `(240, 322)` for `free_2`, and `(28, 322)` for `free_3`.
+     - Top legend card indicates layer colors and explicitly documents that `free_1` & `free_3` are compatible, while `free_2` overlaps both.
 
-4. **Manual Override Posture**:
-   - Full override logic implemented in `apply_manual_overrides()`.
-   - Creation of `inputs/regions_override.json` intentionally deferred until user reviews the visual debug overlay at the Phase 3 checkpoint.
+4. **Manual Override Activation**:
+   - Created `inputs/regions_override.json` containing the reviewed 5 line-level regions (`r1` through `r5`) and 23 token-level regions (`r1_t1` through `r5_t3`) with full bounding boxes, text, confidence scores, and `parent_id` hierarchy.
+   - Verified that `apply_manual_overrides()` correctly ingests and applies these overrides.
 
 ---
 
