@@ -31,7 +31,7 @@ inputs/background.png  ──► analyze_image.py (EasyOCR)     ──┘
 ## 3. Technology Stack
 
 - **Language & Runtime**: Python 3.14.6 / 3.12+ (macOS ARM64)
-- **Vector Graphics & Rendering**: PyCairo 1.29.2 (2D vector graphics with anti-aliasing)
+- **Vector Graphics & Rendering**: PyCairo 1.29.2 (2D vector graphics with subpixel anti-aliasing)
 - **Audio Processing**: PyAV 19.0.2 + faster-whisper 1.2.1 (CTranslate2)
 - **OCR & Computer Vision**: EasyOCR 1.7.2, OpenCV 5.1, NumPy 2.5
 - **AI & Planning**: Google GenAI SDK (Gemini API)
@@ -54,15 +54,16 @@ pw-annotator/
 │   └── background.png      # Slide background
 ├── src/                    # Pipeline source code
 │   ├── __init__.py
+│   ├── schema.py           # Pydantic models for timed annotations
 │   ├── transcribe.py       # Audio transcription & word timestamps
 │   ├── analyze_image.py    # OCR and free-zone spatial mapping
 │   ├── planner.py          # LLM annotation generation
 │   ├── validate.py         # Schema and collision validation
 │   ├── strokes.py          # Humanized stroke generator
-│   ├── render.py           # Frame renderer and FFmpeg stream
-│   └── cli.py              # CLI entrypoint
-├── build/                  # Intermediate JSON files (gitignored)
-├── output/                 # Rendered video files (gitignored)
+│   ├── render.py           # Pure deterministic frame(t) renderer
+│   └── cli.py              # CLI entrypoint and FFmpeg pipeline
+├── build/                  # Intermediate JSON files (annotations.json)
+├── output/                 # Rendered video files and preview frames
 ├── .env.example            # Environment configuration template
 ├── .gitignore              # Version control exclusions
 ├── requirements.txt        # Python dependencies
@@ -104,33 +105,29 @@ GOOGLE_API_KEY=your_gemini_api_key_here
 
 ## 6. Usage Instructions
 
-To run the full end-to-end pipeline:
+### Rendering Pipeline (Milestone 1)
+To render an educational video from a timed `annotations.json` plan:
 ```bash
-python -m src.cli --background inputs/background.png --audio inputs/audio.mpeg --output output/final.mp4
+python -m src.cli render --events build/annotations.json --out output/test.mp4
 ```
 
-To run individual pipeline stages:
-```bash
-# 1. Transcribe audio with timestamps
-python -m src.transcribe inputs/audio.mpeg --out build/transcript.json
-
-# 2. Analyze background image free zones
-python -m src.analyze_image inputs/background.png --out build/regions.json
-
-# 3. Generate annotation plan via LLM
-python -m src.planner --transcript build/transcript.json --regions build/regions.json --out build/annotations.json
-
-# 4. Render frames and assemble final video
-python -m src.render --annotations build/annotations.json --audio inputs/audio.mpeg --out output/final.mp4
-```
+CLI Options:
+- `--events`: Path to input annotations JSON plan (required).
+- `--out`: Path to output MP4 video file (required).
+- `--background`: Path to slide background image (default: `inputs/background.png`).
+- `--audio`: Path to narration audio (default: `inputs/audio.mpeg`).
+- `--fps`: Target frame rate (default: `30`).
+- `--width`: Canvas width, padded without distortion (default: `1920`).
+- `--height`: Canvas height, padded without distortion (default: `1080`).
 
 ---
 
 ## 7. Development Roadmap
 
 - [x] **Phase 0**: Project scaffold, dependency installation, smoke testing, Git setup.
+- [x] **Milestone 1**: Minimal end-to-end rendering pipeline (`schema.py`, `render.py`, `cli.py`, FFmpeg muxing, highlight animation).
 - [ ] **Phase 1**: Audio transcription with word-level timestamps (`transcribe.py`).
 - [ ] **Phase 2**: Background OCR & Free-Zone spatial mapping (`analyze_image.py`).
-- [ ] **Phase 3**: LLM Annotation Planner & Pydantic Schema (`planner.py`, `validate.py`).
-- [ ] **Phase 4**: Humanized stroke generation & handwriting renderer (`strokes.py`, `render.py`).
-- [ ] **Phase 5**: Video assembly, FFmpeg audio muxing, and end-to-end validation.
+- [ ] **Phase 3**: LLM Annotation Planner & Pydantic Schema integration (`planner.py`, `validate.py`).
+- [ ] **Phase 4**: Humanized stroke generation & mathematical handwriting (`strokes.py`).
+- [ ] **Phase 5**: Full end-to-end automated pipeline assembly.

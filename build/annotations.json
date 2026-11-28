@@ -1,0 +1,16 @@
+{
+  "events": [
+    {
+      "id": "highlight_question_line_1",
+      "type": "highlight",
+      "t_start": 2.0,
+      "t_end": 3.5,
+      "bbox": [22.0, 48.0, 716.0, 92.0],
+      "text": "Find the distance between the points A (1, 2) and (4, 6).",
+      "color": "#FFE500",
+      "params": {
+        "alpha": 0.4
+      }
+    }
+  ]
+}
