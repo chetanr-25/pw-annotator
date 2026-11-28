@@ -1,5 +1,23 @@
 # Development Log
 
+## 2026-11-28 — Phase 5: Annotation Validation, Spatial Layout & Synchronization
+
+### Activities & Deliverables
+- **Validation Engine (`src/validate.py`)**:
+  - Implemented `resolve_and_validate(events, regions, zones, transcript)` validating input plans from Phase 4 without redundant coordinate resolution.
+  - Implemented progressive font size calculation (starting at 26pt down to 14pt floor) with a 1.3 line-height multiplier and automatic line-wrapping.
+  - Implemented vertical layout cursor per free zone to stack consecutive mathematical proof steps from top to bottom with zero spatial collisions.
+  - Implemented configurable `SYNC_OFFSET` (0.3s) applied exactly once with `original_t_start` preservation and safe clamp at 0.0s.
+  - Enforced `MIN_EVENT_DURATION` (0.5s) and `MIN_WRITE_GAP` (0.15s between consecutive writing events).
+  - Implemented spatial collision verification checking image bounds, zone boundary containment, and pairwise non-overlap rules.
+  - Emitted validated output to `build/annotations.resolved.json` containing complete font sizes, line layouts, and resolved pixel coordinates.
+
+- **Automated Test Suite (`tests/test_validate.py`)**:
+  - Implemented 15 comprehensive unit tests covering target resolution, free-zone resolution, text wrapping/fitting, overflow errors, vertical stacking, collision detection, highlight allowances, unintended collision rejection, sync offset, single-application idempotence, negative clamping, audio duration bounds, consecutive write gaps, image boundaries, and resolved JSON schema.
+  - Project-wide test suite: 41 passing tests in 0.36s.
+
+---
+
 ## 2026-11-28 — Phase 4: Annotation Planning & Coordinate Resolution
 
 ### Activities & Deliverables

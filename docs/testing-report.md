@@ -18,7 +18,23 @@ This report details the execution environment, package compatibility, and testin
 
 ---
 
-## 2. Phase 4 Annotation Planning Verification
+## 2. Phase 5 Annotation Validation & Layout Verification
+
+### Test Suite Execution (`tests/test_validate.py`)
+- **Target Resolution**: Verified accurate bounding-box mapping from region IDs.
+- **Zone Placement & Layout**: Confirmed writing text positioning inside allocated free zones.
+- **Text Fitting & Wrapping**: Verified line-wrapping and progressive font shrinking (1.3 line-height multiplier).
+- **Overflow Detection**: Verified clear `ValueError` when text exceeds boundaries at minimum font size.
+- **Vertical Stacking & Collision Detection**: Confirmed that consecutive write events stack vertically without overlap, and overlapping write boxes or write-target collisions are rejected.
+- **Timing Synchronization**: Verified single-application 0.3s sync offset, zero clamping, and audio duration ceiling checks.
+- **Writing Gap Guarantee**: Tested 0.15s minimum gap enforcement between consecutive writing events.
+- **Image Boundaries**: Confirmed rejection of bounding boxes outside 1024x570.
+
+Total tests across project: **41 tests passing in 0.36s**.
+
+---
+
+## 3. Phase 4 Annotation Planning Verification
 
 ### Test Suite Execution (`tests/test_planner.py`)
 - **Event Schema Acceptance**: Verified valid target-based (`highlight`, `tick`) and zone-based (`write`, `draw`) events.

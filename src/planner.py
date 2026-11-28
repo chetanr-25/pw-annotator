@@ -135,6 +135,18 @@ class AnnotationEvent(BaseModel):
     primitives: Optional[List[DrawingPrimitive]] = Field(None, description="Drawing primitives for draw events")
     local_position: Optional[List[float]] = Field(None, description="Local [x, y] in [0, 100] for write events")
 
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_aliases(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if "target_id" in data and "target" not in data:
+                data["target"] = data.pop("target_id")
+            if "zone_id" in data and "zone" not in data:
+                data["zone"] = data.pop("zone_id")
+            if "location" in data and "local_position" not in data:
+                data["local_position"] = data.pop("location")
+        return data
+
     @field_validator("id")
     @classmethod
     def validate_id_non_empty(cls, v: str) -> str:
@@ -198,6 +210,13 @@ class AnnotationPlan(BaseModel):
         max_length=12,
         description="Chronologically planned annotation events (at most 12)",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_plan_input(cls, data: Any) -> Any:
+        if isinstance(data, list):
+            return {"events": data}
+        return data
 
     @model_validator(mode="after")
     def validate_plan_constraints(self) -> "AnnotationPlan":
@@ -429,6 +448,28 @@ def plan_annotations_with_gemini(
             "Use target region ID for highlights/ticks. Use zone ID and [0, 100] local coordinates for write/draw. "
             "Return valid JSON matching the schema: {\"events\": [...]}. Maximum 12 events."
         ),
+        "schema_example": {
+            "events": [
+                {
+                    "id": "evt_1",
+                    "type": "highlight",
+                    "anchor_word_index": 13,
+                    "t_start": 5.43,
+                    "t_end": 6.8,
+                    "target": "r1_t7",
+                },
+                {
+                    "id": "evt_2",
+                    "type": "write",
+                    "anchor_word_index": 41,
+                    "t_start": 17.07,
+                    "t_end": 22.5,
+                    "zone": "free_1",
+                    "text": "d = √[(x₂ - x₁)² + (y₂ - y₁)²]",
+                    "local_position": [5.0, 10.0],
+                },
+            ]
+        },
     }
 
     region_ids = {r["id"] for r in regions}

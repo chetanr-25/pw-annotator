@@ -1,5 +1,31 @@
 # PW-Annotator — Design Notes
 
+## Phase 5: Annotation Validation, Layout & Synchronization (2026-11-28)
+
+### Key Decisions & Architecture
+
+1. **Decoupled Validation & Layout Engine (`src/validate.py`)**:
+   - Implemented `resolve_and_validate(events, regions, zones, transcript)` to handle coordinate resolution, layout calculation, timing adjustments, and spatial collision checks as a pure functional pipeline.
+   - Identified and handled both unresolved events and pre-resolved events, ensuring idempotence and never resolving the same coordinates or applying timing offsets twice.
+
+2. **Automated Font Fitting & Vertical Stacking**:
+   - For writing events in free zones, dynamically searches font sizes from 26pt down to a 14pt minimum with a 1.3 line-height multiplier.
+   - Implemented greedy line wrapping within the available width (`avail_w = zw - 2 * margin_x`).
+   - Managed a vertical layout cursor within each free zone to stack consecutive mathematical proof steps top-to-bottom with a paragraph gap.
+   - Raises an explicit `ValueError` if text cannot fit within the allocated zone boundaries even at minimum font size, preventing silent clipping.
+
+3. **Audio-Visual Synchronization Offset & Gaps**:
+   - Configurable `SYNC_OFFSET = 0.3s`: shifts `t_start = max(0.0, original_t_start - 0.3s)` so annotations appear fractionally before or as the teacher articulates the concept.
+   - Preserves `original_t_start` and `original_t_end` for full auditability.
+   - Enforced `MIN_EVENT_DURATION = 0.5s` and ceiling checks against audio duration (`70.81s`).
+   - Enforced `MIN_WRITE_GAP = 0.15s` between consecutive writing steps to guarantee visual clarity between strokes.
+
+4. **Collision Detection**:
+   - Rejects bounding boxes that exceed image boundaries (1024x570) or allocated free-zone perimeters.
+   - Verifies pairwise bounding-box intersections, strictly forbidding spatial collisions between distinct writing events while allowing intentional overlaps (e.g. highlight over its target region).
+
+---
+
 ## Phase 4: Annotation Planning & Coordinate Resolution (2026-11-28)
 
 ### Key Decisions & Architecture

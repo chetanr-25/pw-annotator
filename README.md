@@ -85,6 +85,23 @@ pw-annotator/
 
 ## 5. Usage Instructions
 
+### Phase 5: Annotation Validation & Layout
+Validate, layout, synchronize, and collision-check the planned annotations:
+```bash
+# Validate Gemini-generated annotations
+python -m src.validate --input build/annotations.gemini.json --output build/annotations.resolved.json
+
+# Or validate default annotations
+python -m src.validate
+```
+
+Key features:
+- **Spatial Layout & Cursor Engine**: Dynamically calculates text wrapping and fitting font sizes (1.3 line-height multiplier) and stacks successive writing steps vertically without overlap.
+- **Timing Synchronization**: Applies configurable `SYNC_OFFSET` (0.3s) exactly once, clamps negative start times, and enforces `MIN_EVENT_DURATION` (0.5s).
+- **Writing Gap Guarantee**: Enforces minimum 0.15s gap between consecutive write events.
+- **Rigorous Collision Detection**: Rejects events extending outside image or free-zone boundaries and prevents distinct writing events from colliding.
+- **Output Artifact**: Saves complete layout metadata to `build/annotations.resolved.json`.
+
 ### Phase 4: Annotation Planning
 Generate a synchronized annotation plan from slide, OCR regions, free zones, and audio transcript:
 ```bash
