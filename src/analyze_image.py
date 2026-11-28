@@ -311,6 +311,49 @@ def detect_free_zones(
     for idx, z in enumerate(candidate_zones, start=1):
         z["id"] = f"free_{idx}"
 
+    # Calculate pairwise overlaps and containment relationships
+    for i, z1 in enumerate(candidate_zones):
+        z1["is_alternative_workspace"] = True
+        z1["usage_rule"] = "Candidate zones are mutually exclusive alternatives. Overlapping zones must not be used simultaneously."
+        z1["overlaps_with"] = []
+
+        ax1, ay1, ax2, ay2 = z1["bbox"]
+        area1 = z1["area"]
+
+        for j, z2 in enumerate(candidate_zones):
+            if i == j:
+                continue
+
+            bx1, by1, bx2, by2 = z2["bbox"]
+            area2 = z2["area"]
+
+            ix1 = max(ax1, bx1)
+            iy1 = max(ay1, by1)
+            ix2 = min(ax2, bx2)
+            iy2 = min(ay2, by2)
+
+            if ix2 > ix1 and iy2 > iy1:
+                inter_area = int(round((ix2 - ix1) * (iy2 - iy1)))
+                pct_self = round((inter_area / area1) * 100.0, 2)
+                pct_other = round((inter_area / area2) * 100.0, 2)
+
+                if pct_self >= 99.5:
+                    relationship = "subset"
+                elif pct_other >= 99.5:
+                    relationship = "superset"
+                else:
+                    relationship = "partial_overlap"
+
+                z1["overlaps_with"].append({
+                    "zone_id": z2["id"],
+                    "hint": z2["hint"],
+                    "intersection_bbox": [float(ix1), float(iy1), float(ix2), float(iy2)],
+                    "overlap_area": inter_area,
+                    "overlap_pct_self": pct_self,
+                    "overlap_pct_other": pct_other,
+                    "relationship": relationship,
+                })
+
     return candidate_zones
 
 
@@ -328,48 +371,109 @@ def draw_debug_overlay(
 
     # Color scheme (BGR)
     COLOR_LOGO = (40, 40, 220)       # Red for Logo no-go zone
-    COLOR_FREE = (40, 180, 40)       # Green for Free writing zones
     COLOR_LINE = (220, 100, 20)      # Blue for Line-level regions
     COLOR_TOKEN = (200, 40, 200)     # Magenta for Token-level regions
 
-    # 1. Draw Free Zones with semi-transparent green fill
-    free_layer = overlay.copy()
-    for z in free_zones:
-        x1, y1, x2, y2 = [int(v) for v in z["bbox"]]
-        cv2.rectangle(free_layer, (x1, y1), (x2, y2), (180, 245, 180), -1)
-    cv2.addWeighted(free_layer, 0.35, overlay, 0.65, 0, overlay)
+    # Distinct palettes for candidate free zones
+    ZONE_STYLES = {
+        "free_1": {
+            "border": (34, 150, 34),     # Forest Green
+            "fill": (210, 245, 210),
+            "label_pos": (208, 175),
+            "badge_title": "[1] free_1: right_of_options (312k px)",
+            "badge_sub": "Alternative A (62.8% overlaps free_2)",
+        },
+        "free_2": {
+            "border": (180, 130, 20),    # Teal / Deep Cyan
+            "fill": (245, 235, 210),
+            "label_pos": (240, 322),
+            "badge_title": "[2] free_2: bottom_wide (239k px)",
+            "badge_sub": "Alternative B (overlaps free_1; superset of free_3)",
+        },
+        "free_3": {
+            "border": (20, 110, 220),    # Amber / Warm Orange
+            "fill": (205, 230, 255),
+            "label_pos": (28, 322),
+            "badge_title": "[3] free_3: below_options",
+            "badge_sub": "(41k px - 100% in free_2)",
+        },
+    }
 
+    # 1. Subtle semi-transparent tint for each free zone
+    fill_layer = overlay.copy()
     for z in free_zones:
+        zid = z["id"]
+        style = ZONE_STYLES.get(zid, {"fill": (220, 240, 220)})
         x1, y1, x2, y2 = [int(v) for v in z["bbox"]]
-        cv2.rectangle(overlay, (x1, y1), (x2, y2), COLOR_FREE, 2)
-        label = f"{z['id']}: {z['hint']} ({z['area']:,}px)"
-        cv2.putText(
-            overlay, label, (x1 + 10, y1 + 25),
-            cv2.FONT_HERSHEY_SIMPLEX, 0.55, (20, 120, 20), 2, cv2.LINE_AA
-        )
+        cv2.rectangle(fill_layer, (x1, y1), (x2, y2), style["fill"], -1)
+    cv2.addWeighted(fill_layer, 0.25, overlay, 0.75, 0, overlay)
 
     # 2. Draw Logo No-Go Zone with semi-transparent red fill
     logo_layer = overlay.copy()
     lx1, ly1, lx2, ly2 = [int(v) for v in logo_bbox]
-    cv2.rectangle(logo_layer, (lx1, ly1), (lx2, ly2), (160, 160, 250), -1)
+    cv2.rectangle(logo_layer, (lx1, ly1), (lx2, ly2), (180, 180, 255), -1)
     cv2.addWeighted(logo_layer, 0.35, overlay, 0.65, 0, overlay)
     cv2.rectangle(overlay, (lx1, ly1), (lx2, ly2), COLOR_LOGO, 2)
+
+    # Logo pill badge
+    cv2.rectangle(overlay, (lx1 + 6, ly1 + 8), (lx1 + 175, ly1 + 30), (255, 255, 255), -1)
+    cv2.rectangle(overlay, (lx1 + 6, ly1 + 8), (lx1 + 175, ly1 + 30), COLOR_LOGO, 1)
     cv2.putText(
-        overlay, "LOGO NO-GO ZONE", (lx1 + 8, ly1 + 25),
-        cv2.FONT_HERSHEY_SIMPLEX, 0.5, COLOR_LOGO, 2, cv2.LINE_AA
+        overlay, "LOGO NO-GO ZONE", (lx1 + 12, ly1 + 24),
+        cv2.FONT_HERSHEY_SIMPLEX, 0.44, COLOR_LOGO, 1, cv2.LINE_AA
     )
 
-    # 3. Draw Line-level regions in Blue
+    # 3. Draw Free Zone outlines and non-colliding pill badges
+    for z in free_zones:
+        zid = z["id"]
+        style = ZONE_STYLES.get(zid, {
+            "border": (40, 160, 40),
+            "label_pos": (int(z["bbox"][0]) + 10, int(z["bbox"][1]) + 20),
+            "badge_title": f"{zid}: {z.get('hint', '')}",
+            "badge_sub": f"{z.get('area', 0):,} px",
+        })
+        x1, y1, x2, y2 = [int(v) for v in z["bbox"]]
+        cv2.rectangle(overlay, (x1, y1), (x2, y2), style["border"], 2)
+
+        # Draw crisp multi-line pill badge with white background
+        bx, by = style["label_pos"]
+        title_txt = style["badge_title"]
+        sub_txt = style["badge_sub"]
+
+        (tw1, th1), _ = cv2.getTextSize(title_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.42, 1)
+        (tw2, th2), _ = cv2.getTextSize(sub_txt, cv2.FONT_HERSHEY_SIMPLEX, 0.35, 1)
+        box_w = max(tw1, tw2) + 16
+        box_h = th1 + th2 + 14
+
+        # Pill background
+        cv2.rectangle(overlay, (bx, by), (bx + box_w, by + box_h), (255, 255, 255), -1)
+        cv2.rectangle(overlay, (bx, by), (bx + box_w, by + box_h), style["border"], 1)
+
+        # Title & Subtitle text inside badge
+        cv2.putText(
+            overlay, title_txt, (bx + 8, by + th1 + 4),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.42, style["border"], 1, cv2.LINE_AA
+        )
+        cv2.putText(
+            overlay, sub_txt, (bx + 8, by + th1 + th2 + 10),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.35, (70, 70, 70), 1, cv2.LINE_AA
+        )
+
+    # 4. Draw Line-level regions in Blue
     for lr in line_regions:
         x1, y1, x2, y2 = [int(v) for v in lr["bbox"]]
         cv2.rectangle(overlay, (x1, y1), (x2, y2), COLOR_LINE, 2)
-        label = f"{lr['id']} (line)"
+        # Small pill badge for line region
+        lbl = f"{lr['id']} (line)"
+        (lw, lh), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, 0.40, 1)
+        cv2.rectangle(overlay, (x1, y1 - lh - 6), (x1 + lw + 8, y1), (255, 255, 255), -1)
+        cv2.rectangle(overlay, (x1, y1 - lh - 6), (x1 + lw + 8, y1), COLOR_LINE, 1)
         cv2.putText(
-            overlay, label, (x1, max(14, y1 - 6)),
-            cv2.FONT_HERSHEY_SIMPLEX, 0.45, COLOR_LINE, 2, cv2.LINE_AA
+            overlay, lbl, (x1 + 4, y1 - 4),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.40, COLOR_LINE, 1, cv2.LINE_AA
         )
 
-    # 4. Draw Token-level regions in Magenta dashed / thin boxes
+    # 5. Draw Token-level regions in Magenta dashed / thin boxes
     for tr in token_regions:
         x1, y1, x2, y2 = [int(v) for v in tr["bbox"]]
         cv2.rectangle(overlay, (x1, y1), (x2, y2), COLOR_TOKEN, 1)
@@ -380,13 +484,31 @@ def draw_debug_overlay(
             cv2.FONT_HERSHEY_SIMPLEX, 0.32, COLOR_TOKEN, 1, cv2.LINE_AA
         )
 
-    # Legend at the top-left
-    cv2.rectangle(overlay, (20, 8), (460, 36), (255, 255, 255), -1)
-    cv2.rectangle(overlay, (20, 8), (460, 36), (150, 150, 150), 1)
-    cv2.putText(overlay, "Blue: Line", (28, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.4, COLOR_LINE, 1, cv2.LINE_AA)
-    cv2.putText(overlay, "Magenta: Token", (125, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.4, COLOR_TOKEN, 1, cv2.LINE_AA)
-    cv2.putText(overlay, "Green: Free Zone", (255, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.4, COLOR_FREE, 1, cv2.LINE_AA)
-    cv2.putText(overlay, "Red: Logo", (385, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.4, COLOR_LOGO, 1, cv2.LINE_AA)
+    # 6. Top Legend Header Card (Clean 2-tier design)
+    cv2.rectangle(overlay, (12, 5), (820, 43), (255, 255, 255), -1)
+    cv2.rectangle(overlay, (12, 5), (820, 43), (160, 160, 160), 1)
+
+    # Legend Row 1: Line / Token / Logo
+    cv2.rectangle(overlay, (20, 12), (30, 22), COLOR_LINE, -1)
+    cv2.putText(overlay, "Line Region", (36, 21), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (40, 40, 40), 1, cv2.LINE_AA)
+
+    cv2.rectangle(overlay, (135, 12), (145, 22), COLOR_TOKEN, -1)
+    cv2.putText(overlay, "Token Region", (151, 21), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (40, 40, 40), 1, cv2.LINE_AA)
+
+    cv2.rectangle(overlay, (265, 12), (275, 22), COLOR_LOGO, -1)
+    cv2.putText(overlay, "Logo No-Go Zone", (281, 21), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (40, 40, 40), 1, cv2.LINE_AA)
+
+    # Legend Row 2: Free Zone Alternatives Explanatory Note
+    cv2.putText(
+        overlay,
+        "FREE ZONES: [1] Green (Right)  [2] Teal (Bottom Wide)  [3] Orange (Below Options)  *Alternatives, Not Additive!",
+        (20, 36),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.34,
+        (10, 80, 10),
+        1,
+        cv2.LINE_AA,
+    )
 
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     cv2.imwrite(output_path, overlay)

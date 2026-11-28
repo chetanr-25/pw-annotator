@@ -8,7 +8,25 @@
       550.0
     ],
     "hint": "right_of_options",
-    "area": 312000
+    "area": 312000,
+    "is_alternative_workspace": true,
+    "usage_rule": "Candidate zones are mutually exclusive alternatives. Overlapping zones must not be used simultaneously.",
+    "overlaps_with": [
+      {
+        "zone_id": "free_2",
+        "hint": "bottom_spanning_workspace",
+        "intersection_bbox": [
+          200.0,
+          305.0,
+          1000.0,
+          550.0
+        ],
+        "overlap_area": 196000,
+        "overlap_pct_self": 62.82,
+        "overlap_pct_other": 81.88,
+        "relationship": "partial_overlap"
+      }
+    ]
   },
   {
     "id": "free_2",
@@ -19,7 +37,39 @@
       550.0
     ],
     "hint": "bottom_spanning_workspace",
-    "area": 239365
+    "area": 239365,
+    "is_alternative_workspace": true,
+    "usage_rule": "Candidate zones are mutually exclusive alternatives. Overlapping zones must not be used simultaneously.",
+    "overlaps_with": [
+      {
+        "zone_id": "free_1",
+        "hint": "right_of_options",
+        "intersection_bbox": [
+          200.0,
+          305.0,
+          1000.0,
+          550.0
+        ],
+        "overlap_area": 196000,
+        "overlap_pct_self": 81.88,
+        "overlap_pct_other": 62.82,
+        "relationship": "partial_overlap"
+      },
+      {
+        "zone_id": "free_3",
+        "hint": "below_options",
+        "intersection_bbox": [
+          23.0,
+          305.0,
+          191.0,
+          550.0
+        ],
+        "overlap_area": 41160,
+        "overlap_pct_self": 17.2,
+        "overlap_pct_other": 100.0,
+        "relationship": "superset"
+      }
+    ]
   },
   {
     "id": "free_3",
@@ -30,6 +80,24 @@
       550.0
     ],
     "hint": "below_options",
-    "area": 41160
+    "area": 41160,
+    "is_alternative_workspace": true,
+    "usage_rule": "Candidate zones are mutually exclusive alternatives. Overlapping zones must not be used simultaneously.",
+    "overlaps_with": [
+      {
+        "zone_id": "free_2",
+        "hint": "bottom_spanning_workspace",
+        "intersection_bbox": [
+          23.0,
+          305.0,
+          191.0,
+          550.0
+        ],
+        "overlap_area": 41160,
+        "overlap_pct_self": 100.0,
+        "overlap_pct_other": 17.2,
+        "relationship": "subset"
+      }
+    ]
   }
 ]

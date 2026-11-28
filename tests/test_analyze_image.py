@@ -155,6 +155,50 @@ class TestAnalyzeImage(unittest.TestCase):
             overlap_y = max(0.0, min(y2, ly2) - max(y1, ly1))
             self.assertEqual(overlap_x * overlap_y, 0.0, f"Free zone {z['id']} overlaps logo no-go zone!")
 
+    def test_free_zones_overlap_metadata(self):
+        """Verify free zones calculate and report correct intersection, containment, and alternative metadata."""
+        self.assertTrue(os.path.isfile(self.free_zones_path), "build/free_zones.json missing")
+
+        with open(self.free_zones_path, "r", encoding="utf-8") as f:
+            free_zones = json.load(f)
+
+        zones_by_id = {z["id"]: z for z in free_zones}
+        self.assertIn("free_1", zones_by_id)
+        self.assertIn("free_2", zones_by_id)
+        self.assertIn("free_3", zones_by_id)
+
+        for z in free_zones:
+            self.assertTrue(z.get("is_alternative_workspace"), f"Zone {z['id']} must be marked as alternative")
+            self.assertIn("usage_rule", z)
+            self.assertIn("overlaps_with", z)
+            self.assertIsInstance(z["overlaps_with"], list)
+
+        # Check free_1 and free_2 mutual overlap
+        f1 = zones_by_id["free_1"]
+        f1_overlaps = {o["zone_id"]: o for o in f1["overlaps_with"]}
+        self.assertIn("free_2", f1_overlaps, "free_1 must report overlap with free_2")
+        f1_with_f2 = f1_overlaps["free_2"]
+        self.assertEqual(f1_with_f2["relationship"], "partial_overlap")
+        self.assertGreater(f1_with_f2["overlap_area"], 150000)
+        self.assertAlmostEqual(f1_with_f2["overlap_pct_self"], 62.82, delta=1.0)
+
+        # Check free_3 containment inside free_2
+        f3 = zones_by_id["free_3"]
+        f3_overlaps = {o["zone_id"]: o for o in f3["overlaps_with"]}
+        self.assertIn("free_2", f3_overlaps, "free_3 must report overlap with free_2")
+        f3_with_f2 = f3_overlaps["free_2"]
+        self.assertEqual(f3_with_f2["relationship"], "subset", "free_3 must be identified as subset of free_2")
+        self.assertEqual(f3_with_f2["overlap_pct_self"], 100.0, "free_3 is 100% contained in free_2")
+        self.assertEqual(f3_with_f2["overlap_area"], f3["area"])
+
+        # Check free_2 superset of free_3
+        f2 = zones_by_id["free_2"]
+        f2_overlaps = {o["zone_id"]: o for o in f2["overlaps_with"]}
+        self.assertIn("free_3", f2_overlaps, "free_2 must report overlap with free_3")
+        f2_with_f3 = f2_overlaps["free_3"]
+        self.assertEqual(f2_with_f3["relationship"], "superset", "free_2 must be identified as superset of free_3")
+        self.assertEqual(f2_with_f3["overlap_area"], f3["area"])
+
     def test_debug_overlay_created_and_valid(self):
         """Verify debug overlay exists with original image dimensions."""
         self.assertTrue(os.path.isfile(self.overlay_path), "build/debug_overlay.png missing")

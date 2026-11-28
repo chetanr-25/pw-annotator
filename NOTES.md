@@ -17,10 +17,18 @@
    - **Watermark**: Faint central PW watermark was filtered out using confidence thresholding (`conf < 0.50`) and pixel luminance ($> 200$), allowing annotations to freely occupy that central canvas.
    - **Logo**: Top-right corner circular logo `[840.0, 0.0, 1024.0, 150.0]` is registered as a strict no-go zone.
 
-3. **Free Writing Zones**:
-   - `free_1`: `right_of_options` (312,000 px²) — Primary workspace to the right of options, below logo.
-   - `free_2`: `bottom_spanning_workspace` (239,365 px²) — Wide horizontal band across bottom half.
-   - `free_3`: `below_options` (41,160 px²) — Note column underneath options on left.
+3. **Free Writing Zones & Overlap Relationships**:
+   - `free_1`: `right_of_options` (312,000 px², `[200.0, 160.0, 1000.0, 550.0]`) — Primary workspace to the right of options, below logo.
+   - `free_2`: `bottom_spanning_workspace` (239,365 px², `[23.0, 305.0, 1000.0, 550.0]`) — Wide horizontal band across bottom half.
+   - `free_3`: `below_options` (41,160 px², `[23.0, 305.0, 191.0, 550.0]`) — Note column underneath options on left.
+   - **Intersection & Containment Relationships**:
+     - `free_1` overlaps `free_2`: Intersection box `[200.0, 305.0, 1000.0, 550.0]`, area 196,000 px² (62.82% of `free_1`, 81.88% of `free_2`). They are mutually exclusive alternative workspaces!
+     - `free_3` is fully contained in `free_2`: `relationship: "subset"`, overlap area 41,160 px² (100.0% of `free_3`, 17.20% of `free_2`).
+     - Added `overlaps_with`, `is_alternative_workspace: true`, and strict usage rules to `build/free_zones.json` to prevent LLM planner from treating them as cumulative independent areas.
+   - **Debug Overlay Refinement**:
+     - Redesigned debug overlay with distinct per-zone color coding (Green for `free_1`, Teal for `free_2`, Amber for `free_3`).
+     - Decoupled label positions with high-contrast white pill badges (`free_1` at top-right `(208, 175)`, `free_2` at center-right `(240, 322)`, `free_3` at left `(28, 322)`), eliminating label collision.
+     - Added 2-tier legend header card explaining region layers and highlighting that candidate zones are alternative workspaces.
 
 4. **Manual Override Posture**:
    - Full override logic implemented in `apply_manual_overrides()`.
