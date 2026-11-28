@@ -32,9 +32,9 @@ inputs/background.png  ──► analyze_image.py (EasyOCR)     ──┘
 
 - **Language & Runtime**: Python 3.14.6 / 3.12+ (macOS ARM64)
 - **Transcription**: `faster-whisper 1.2.1` (`small` model, `int8` quantization, VAD filter)
+- **OCR & Computer Vision**: `EasyOCR 1.7.2`, `OpenCV 5.1`, `NumPy 2.5`
 - **Vector Graphics & Rendering**: `pycairo 1.29.2` (2D vector graphics with subpixel anti-aliasing)
 - **Audio Processing**: `PyAV 19.0.2` & `FFmpeg 9.0.2`
-- **OCR & Computer Vision**: `EasyOCR 1.7.2`, `OpenCV 5.1`, `NumPy 2.5`
 - **AI & Planning**: Google GenAI SDK (Gemini API)
 - **Validation**: Pydantic v2
 - **Video Assembly**: `FFmpeg 9.0.2`
@@ -52,7 +52,8 @@ pw-annotator/
 │   └── testing-report.md   # Compatibility and verification
 ├── inputs/                 # Raw input files
 │   ├── audio.mpeg          # Narration audio (70.81s)
-│   └── background.png      # Slide background (1024x570)
+│   ├── background.png      # Slide background (1024x570)
+│   └── regions_override.json # Optional manual region overrides
 ├── src/                    # Pipeline source code
 │   ├── __init__.py
 │   ├── schema.py           # Pydantic models for timed annotations
@@ -64,10 +65,14 @@ pw-annotator/
 │   ├── render.py           # Pure deterministic frame(t) renderer
 │   └── cli.py              # CLI entrypoint and FFmpeg pipeline
 ├── tests/                  # Automated test suite
-│   └── test_transcribe.py  # Unit tests for audio transcription
+│   ├── test_transcribe.py  # Unit tests for audio transcription
+│   └── test_analyze_image.py # Unit tests for OCR and free-zone detection
 ├── build/                  # Intermediate outputs
 │   ├── audio_16k_mono.wav  # Preprocessed audio
 │   ├── transcript.json     # Word-level timestamped transcription
+│   ├── regions.json        # Line and token OCR bounding boxes
+│   ├── free_zones.json     # Spatial annotation free zones
+│   ├── debug_overlay.png   # Visual debug overlay of regions & free zones
 │   └── annotations.json    # Timed annotation events
 ├── output/                 # Rendered video files and preview frames
 ├── .env.example            # Environment configuration template
@@ -78,42 +83,25 @@ pw-annotator/
 
 ---
 
-## 5. Installation & Setup
+## 5. Usage Instructions
 
-### Prerequisites
-- macOS or Linux with FFmpeg and Cairo installed:
-  ```bash
-  # macOS (Homebrew)
-  brew install ffmpeg cairo pkgconf
-  ```
-
-### Virtual Environment Setup
+### Phase 3: Image Analysis & Free-Zone Detection
+To detect text regions, line/token hierarchy, and free writable zones:
 ```bash
-git clone <repo-url> pw-annotator
-cd pw-annotator
-
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+python -m src.analyze_image inputs/background.png
 ```
 
----
-
-## 6. Usage Instructions
+Generated files:
+- `build/regions.json`: Line and token bounding boxes.
+- `build/free_zones.json`: Prioritized free zones sorted by descending area.
+- `build/debug_overlay.png`: Visual verification overlay.
 
 ### Phase 2: Audio Transcription
-To transcribe narration audio with word-level timestamps:
 ```bash
 python -m src.transcribe inputs/audio.mpeg --out build/transcript.json
 ```
 
-Options:
-- `--model`: Whisper model size (`tiny`, `base`, `small`, `medium`). Default: `small`.
-- `--compute-type`: Compute quantization (`int8`, `float32`). Default: `int8`.
-- `--language`: Force language code (`en`, `hi`). Default: auto-detect.
-
 ### Milestone 1: Video Rendering Pipeline
-To render an educational video from a timed `annotations.json` plan:
 ```bash
 python -m src.cli render --events build/annotations.json --out output/test.mp4
 ```
@@ -125,12 +113,12 @@ python3 -m unittest discover -s tests -v
 
 ---
 
-## 7. Development Roadmap
+## 6. Development Roadmap
 
 - [x] **Phase 0**: Project scaffold, dependency installation, smoke testing, Git setup.
 - [x] **Milestone 1**: Minimal end-to-end rendering pipeline (`schema.py`, `render.py`, `cli.py`, FFmpeg muxing, highlight animation).
 - [x] **Phase 2**: Complete audio transcription with word-level timestamps (`src/transcribe.py`).
-- [ ] **Phase 3**: Background OCR & Free-Zone spatial mapping (`analyze_image.py`).
+- [x] **Phase 3**: Background OCR & Free-Zone spatial mapping (`src/analyze_image.py`).
 - [ ] **Phase 4**: LLM Annotation Planner & Pydantic Schema integration (`planner.py`, `validate.py`).
 - [ ] **Phase 5**: Humanized stroke generation & mathematical handwriting (`strokes.py`).
 - [ ] **Phase 6**: Full end-to-end automated pipeline assembly.

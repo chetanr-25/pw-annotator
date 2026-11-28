@@ -1,7 +1,7 @@
 # Compatibility and Testing Report
 
 ## Executive Summary
-This report details the execution environment, package compatibility, and testing results for the **PW-Annotator** project, including the verified first minimal end-to-end rendering pipeline and the full Phase 2 audio transcription engine.
+This report details the execution environment, package compatibility, and testing results for the **PW-Annotator** project, including the minimal rendering pipeline, audio transcription engine, and Phase 3 image analysis & spatial free-zone detection.
 
 ---
 
@@ -18,70 +18,59 @@ This report details the execution environment, package compatibility, and testin
 
 ---
 
-## 2. Phase 2 Audio Transcription Verification
+## 2. Phase 3 Image Analysis, OCR & Free-Zone Detection
 
-### Audio Preprocessing & Conversion
-- **Input**: `inputs/audio.mpeg` (`70.805333s`, MPEG Audio Layer 3, 48 kHz stereo)
-- **Output**: `build/audio_16k_mono.wav` (`70.805313s`, PCM 16-bit little-endian, 16 kHz mono)
-- **Duration Match**: Delta = `0.000020s` (20 microseconds, zero temporal drift)
+### OCR Line-Level Detections (`build/regions.json`)
+| ID | Text | Bounding Box `[x1, y1, x2, y2]` | Confidence |
+|---|---|---|---|
+| `r1` | Find the distance between the points A (1, 2) and (4,6). | `[23.0, 49.0, 717.0, 92.0]` | 0.697 |
+| `r2` | (A) 3 units | `[23.0, 111.0, 159.0, 147.0]` | 0.995 |
+| `r3` | (B) 4 units | `[23.0, 153.0, 159.0, 189.0]` | 0.879 |
+| `r4` | (C) 5 units | `[23.0, 195.0, 159.0, 233.0]` | 0.766 |
+| `r5` | (D) 6 units | `[23.0, 237.0, 161.0, 275.0]` | 0.992 |
 
-### Model & Transcription Metrics
-- **Model**: `faster-whisper` (`small`, `compute_type="int8"`, CPU)
-- **VAD Filter**: Enabled (`vad_filter=True`)
-- **Word Timestamps**: Enabled (`word_timestamps=True`)
-- **Language Detection**: `en` (English) with `0.9495` confidence
-- **Total Segments**: 11
-- **Total Words**: 159 words with verified timestamps
-- **First Word Timestamp**: `0.530s` (*"Hello"*)
-- **Final Word Timestamp**: `69.790s` (*"you."*)
-- **Speech Coverage**: `98.6%` (Trailing silence from 69.79s to 70.81s = 1.02s)
+### Token-Level Decomposition
+- Total tokens: 23 individual word/symbol bounding boxes with parent linkage (`r1_t1` through `r1_t11`, `r2_t1` through `r2_t3`, etc.).
+- Expressions like `A`, `(1,`, `2)`, and `(4,6).` have dedicated sub-line bounding boxes for fine-grained highlighting.
 
-### Comparative Language Analysis (English vs Hindi)
-- Teacher speech is Indian English reading and solving a geometry problem.
-- When transcribed with `language="hi"`, Whisper transliterates English *"So"* into Devanagari *"तो"* while keeping math terms in English, causing mixed-script noise.
-- English transcription (`language="en"`) is 100% clean, coherent, and verbatim matches spoken words and mathematical expressions.
+### Spatial Free Zones (`build/free_zones.json`)
+| ID | Contextual Hint | Area (px²) | Bounding Box `[x1, y1, x2, y2]` | Description |
+|---|---|---|---|---|
+| `free_1` | `right_of_options` | 312,000 | `[200.0, 160.0, 1000.0, 550.0]` | Primary mathematical proof workspace |
+| `free_2` | `bottom_spanning_workspace` | 239,365 | `[23.0, 305.0, 1000.0, 550.0]` | Full-width bottom workspace |
+| `free_3` | `below_options` | 41,160 | `[23.0, 305.0, 191.0, 550.0]` | Note/check workspace below Option (D) |
 
-### Unit Test Execution (`tests/test_transcribe.py`)
+### Logo & Watermark Handling
+- **Logo No-Go Zone**: `[840.0, 0.0, 1024.0, 150.0]` in top-right corner; strictly excluded from free zones.
+- **Faint Watermark**: Filtered via confidence threshold (`conf < 0.50`) and pixel intensity; remains part of free writable canvas.
+
+### Unit Test Execution (`tests/`)
 ```text
+test_debug_overlay_created_and_valid ... ok
+test_free_zones_properties ... ok
+test_image_loading_and_dimensions ... ok
+test_manual_override_behavior ... ok
+test_regions_json_structure_and_ids ... ok
 test_audio_conversion_duration ... ok
 test_transcript_json_schema ... ok
 test_transcription_coverage_not_truncated ... ok
 test_validate_transcript_raises_on_invalid_data ... ok
 test_word_timestamps_validity ... ok
-Ran 5 tests in 0.147s - OK
+Ran 10 tests in 0.184s - OK
 ```
 
 ---
 
-## 3. Minimal Renderer Pipeline Verification (`output/test.mp4`)
+## 3. Phase 2 Audio Transcription Verification
 
-### Pipeline Execution Details
-- Command: `python -m src.cli render --events build/annotations.json --out output/test.mp4`
-- Total frames rendered: `2154` frames @ `30 FPS`
-- Wall-clock render time: `40.44s` (~`53.3 FPS` real-time throughput)
-- Output file size: `1.69 MB`
+- **Audio Preprocessing**: FFmpeg conversion to 16 kHz mono WAV (`build/audio_16k_mono.wav`). Duration delta: $< 20\mu\text{s}$.
+- **Language Detection**: `en` (0.9495 confidence).
+- **Total Words**: 159 words, 11 segments. Speech coverage: 98.6%.
 
-### FFprobe Stream Analysis
-```text
-=== Video Stream (v:0) ===
-codec_name=h264
-profile=High
-width=1920
-height=1080
-avg_frame_rate=30/1 (30 FPS)
-duration=71.800000 s
-nb_frames=2154
+---
 
-=== Audio Stream (a:0) ===
-codec_name=mp3
-sample_rate=48000 Hz
-channels=2 (stereo)
-duration=70.805333 s
-nb_frames=2952
-bit_rate=115 kb/s
+## 4. Minimal Renderer Pipeline Verification (`output/test.mp4`)
 
-=== Container Format ===
-format_name=mov,mp4,m4a,3gp,3g2,mj2
-duration=71.800000 s
-size=1,771,081 bytes
-```
+- **Video Resolution**: 1920x1080 (padded without distortion).
+- **Framerate**: 30 FPS.
+- **Audio Stream**: Preserved 48 kHz stereo bitstream.

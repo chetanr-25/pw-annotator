@@ -1,5 +1,46 @@
 # Development Log
 
+## 2026-11-28 — Phase 3: Image Analysis, OCR & Free-Zone Detection
+
+### Activities & Deliverables
+- **OCR Extraction & Hierarchical Grouping (`src/analyze_image.py`)**:
+  - Implemented EasyOCR processing on `inputs/background.png` (1024x570).
+  - Organized detections into a two-level hierarchy:
+    - **Line-level regions** (`r1` to `r5`): 1 question statement and 4 multiple-choice options.
+    - **Token-level regions** (`r1_t1` to `r1_t11`, `r2_t1` to `r2_t3`, etc.): individual word and mathematical symbol bounding boxes linked to parent line IDs.
+  - Preserved original OCR text and confidence scores without silent alteration.
+  - Exported structured hierarchy to `build/regions.json`.
+
+- **Watermark & Logo Handling**:
+  - **Faint Watermark**: Filtered out background watermark noise (`conf < 0.50`, intensity $>200$) so it is treated as transparent writing canvas, not an obstacle.
+  - **Logo No-Go Zone**: Defined a protected boundary for the top-right PhysicsWallah logo (`[840.0, 0.0, 1024.0, 150.0]`) exposed as a configurable parameter (`logo_bbox`). Free writing zones are strictly prohibited from overlapping this area.
+
+- **Free-Zone Spatial Detection (`build/free_zones.json`)**:
+  - Generated an obstacle mask combining dilated text boxes (30px safety margin) and the logo no-go zone.
+  - Computed candidate rectangular annotation zones with contextual hints:
+    - `free_1`: `right_of_options` (`[200.0, 160.0, 1000.0, 550.0]`, area: 312,000 px²) — main mathematical solution workspace.
+    - `free_2`: `bottom_spanning_workspace` (`[23.0, 305.0, 1000.0, 550.0]`, area: 239,365 px²) — full-width bottom space.
+    - `free_3`: `below_options` (`[23.0, 305.0, 191.0, 550.0]`, area: 41,160 px²) — left-aligned column directly below Option (D).
+  - Sorted candidates by descending area.
+
+- **Manual Region Override Support**:
+  - Implemented `apply_manual_overrides()` supporting `inputs/regions_override.json` for replacing or extending regions without duplicate IDs.
+  - *Per project instructions, deferred creation of the final manual override file pending user review of the visual debug overlay.*
+
+- **Debug Overlay Visualization (`build/debug_overlay.png`)**:
+  - Rendered high-contrast color-coded debug image:
+    - Blue outlines for line-level regions.
+    - Magenta outlines for token-level regions.
+    - Semi-transparent green shaded boxes for candidate free zones.
+    - Semi-transparent red shaded box for the logo no-go zone.
+    - Top legend and readable typography.
+
+- **Automated Test Suite (`tests/test_analyze_image.py`)**:
+  - 5 new unit tests added covering image dimensions, line/token hierarchy, unique IDs, override behavior, free-zone bounds/sorting, and logo exclusion.
+  - Total test suite: 10 tests passed in 0.18s.
+
+---
+
 ## 2026-11-28 — Phase 2: Full Audio Transcription & Word Timestamps
 
 ### Activities & Deliverables
@@ -14,8 +55,8 @@
   - When iterated completely (`for s in segments` or `list(segments)`), Whisper transcribes all segments across the entire 70.81s recording without truncation.
 
 - **Comparative Language Evaluation (English vs Hindi)**:
-  - **Auto-Detection**: Detected language `en` with probability `0.9850` (and `0.9495` on full VAD).
-  - **Hindi Run (`language="hi"`)**: Evaluated full transcription with Hindi forced. Result: Whisper forced Devanagari script for the English discourse marker *"So"* as *"तो"* (e.g. *"तो, the question reads as..."*, *"तो, substituting..."*), while leaving 98% of the rest of the text in Roman English.
+  - **Auto-Detection**: Detected language `en` with probability `0.9495`.
+  - **Hindi Run (`language="hi"`)**: Evaluated full transcription with Hindi forced. Result: Whisper forced Devanagari script for the English discourse marker *"So"* as *"तो"*, while leaving 98% of the rest of the text in Roman English.
   - **Decision**: Selected `en` (English). The teacher is speaking Indian English with standard English mathematical terminology (*"square root of"*, *"minus"*, *"whole square"*). The English transcript is 100% coherent and matches the slide text.
 
 - **Validation & Output (`build/transcript.json`)**:
@@ -25,10 +66,6 @@
   - Final word: *"you."* at `69.790s`
   - Speech coverage: `98.6%` (last `1.02s` is natural trailing silence after *"thank you"*)
   - Rigorous validator checks: non-negative timestamps, monotonic ordering, non-empty text, duration bounds.
-
-- **Automated Test Suite (`tests/test_transcribe.py`)**:
-  - 5 unit tests covering WAV conversion, schema validation, word timestamp validity, coverage thresholds, and error handling.
-  - All tests passed in 0.15s.
 
 ---
 
@@ -51,26 +88,6 @@
 - **FFmpeg Video Generation Pipeline & CLI (`src/cli.py`)**:
   - Implemented `python -m src.cli render --events <json> --out <mp4>`.
   - Native resolution frame rendering (1024x570) streamed directly into FFmpeg stdin pipe (`rawvideo`).
-  - Filter graph scales and pads to 1920x1080 without geometric distortion (`scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=white`).
+  - Filter graph scales and pads to 1920x1080 without geometric distortion.
   - Audio muxing via stream copy (`-c:a copy`) preserving exact 48kHz stereo bitstream.
   - Total video duration set to audio duration + 1.0s (71.80s).
-
-- **Testing & Verification**:
-  - Rendered `output/test.mp4` (2154 frames @ 30 FPS, duration 71.80s).
-  - Extracted visual verification preview frames at 1.0s, 2.75s, and 4.0s.
-  - Verified streams with `ffprobe` (1920x1080, 30 FPS, H.264 High profile, MP3 audio 48kHz stereo).
-
----
-
-## 2026-11-28 — Phase 0: Project Scaffold & Environment Setup
-
-### Activities
-- Created project folder layout: `inputs/`, `src/`, `build/`, `output/`, `docs/`.
-- Copied reference media into `inputs/`:
-  - `inputs/background.png`: 16:9 slide containing coordinates question $A(1,2)$ and $B(4,6)$ with options (A)–(D).
-  - `inputs/audio.mpeg`: 70.81s teacher narration (English/Hinglish).
-- Installed system-level dependencies via Homebrew:
-  - `cairo` (1.18.6) and `pkgconf` for vector graphics rendering.
-  - Verified `ffmpeg` (version 9.0.2).
-- Set up Python virtual environment (`.venv`) based on Python 3.14.6.
-- Installed required packages: `faster-whisper`, `pillow`, `numpy`, `opencv-python`, `opencv-python-headless`, `pycairo`, `easyocr`, `hershey-fonts`, `pydantic`, `python-dotenv`, `google-genai`.

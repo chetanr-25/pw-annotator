@@ -1,0 +1,35 @@
+[
+  {
+    "id": "free_1",
+    "bbox": [
+      200.0,
+      160.0,
+      1000.0,
+      550.0
+    ],
+    "hint": "right_of_options",
+    "area": 312000
+  },
+  {
+    "id": "free_2",
+    "bbox": [
+      23.0,
+      305.0,
+      1000.0,
+      550.0
+    ],
+    "hint": "bottom_spanning_workspace",
+    "area": 239365
+  },
+  {
+    "id": "free_3",
+    "bbox": [
+      23.0,
+      305.0,
+      191.0,
+      550.0
+    ],
+    "hint": "below_options",
+    "area": 41160
+  }
+]
