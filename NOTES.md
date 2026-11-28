@@ -1,26 +1,36 @@
 # PW-Annotator — Design Notes
 
-## Phase 0: Scaffold & Architecture Verification (2026-11-28)
+## Phase 2: Full Audio Transcription (2026-11-28)
 
-### Verification Findings & Decisions
+### Key Decisions & Findings
 
-1. **Python Environment**:
-   - Python 3.14.6 running in `.venv` (Anaconda base / macOS ARM64 Apple Silicon).
-   - Core libraries (`pycairo`, `numpy`, `opencv-python`, `torch`, `google-genai`) are functional.
+1. **Audio Preprocessing**:
+   - Converted `inputs/audio.mpeg` to `build/audio_16k_mono.wav` using FFmpeg (`-ar 16000 -ac 1 -c:a pcm_s16le`).
+   - Duration is strictly conserved: `70.805333s` original vs `70.805313s` processed ($<20\mu\text{s}$ delta).
+   - Solved PyAV 19.0.2 incompatibility by reading WAV into normalized float32 NumPy array and passing directly to Whisper.
 
-2. **Critical Dependency Insight — faster-whisper vs PyAV 19.0.2**:
-   - `faster-whisper 1.2.1` internal `decode_audio()` method fails when passed a file path string because it provides `metadata_errors="ignore"` to `av.open()`, an argument removed in PyAV 14.0+.
-   - **Fix**: In `src/transcribe.py`, decode audio directly using PyAV / ffmpeg into a 16kHz float32 NumPy array and pass `audio_np` to `WhisperModel.transcribe()`. Verified 100% working.
+2. **Resolution of the "9-Second Truncation" Issue**:
+   - `faster_whisper.WhisperModel.transcribe()` returns a generator.
+   - The earlier smoke test called `next(segments)` once, which only yielded segment 1 (`0.0 -> 9.0s`).
+   - Iterating the generator to exhaustion yields all 11 segments spanning `0.53s` to `69.79s`.
 
-3. **EasyOCR Model Download Notice**:
-   - Model download is required upon first reader instantiation: CRAFT detector (~80 MB) and English recognition model (~25 MB).
-   - Dry-run constructor test verified missing local weights without downloading. Model downloads will be initiated upon user confirmation for Phase 2.
+3. **Language Selection: English (`en`) vs Hindi (`hi`)**:
+   - Auto-detection: `en` (probability `0.9495`).
+   - Forced Hindi (`language="hi"`): Whisper forced Devanagari script for the English word *"So"* as *"तो"*, while keeping 98% of the rest of the text in Roman English.
+   - Selected `en`: Teacher speaks Indian English with standard English math terms (*"under root of"*, *"minus"*, *"whole square"*). English transcription is 100% coherent and matches the slide text.
 
-4. **Handwriting Analysis (Hershey Fonts vs Vector Paths)**:
-   - Hershey fonts are 1960s plotter fonts lacking mathematical glyph coverage (radicals, fractions) and looking mechanical.
-   - Recommended: Keep PyCairo as vector backend; generate smooth cubic Bezier paths with Gaussian jitter for diagrams/strokes and use handwriting OpenType fonts (*Caveat* / *Kalam*) for equations.
+4. **Speech Coverage**:
+   - Final word timestamp: `69.790s` (*"you."* in *"thank you"*).
+   - Audio duration: `70.81s`.
+   - Speech coverage: `98.6%`.
+   - Trailing silence: `1.02s` (natural silence after narration ends).
 
-5. **Version Control**:
-   - Git repository initialized.
-   - Full `.gitignore` configured to guard against `.env`, `.venv`, binaries, and generated frames.
-   - Initial commit: `2744e52` (`chore: initialize project structure and git repository`).
+---
+
+## Milestone 1: Minimal End-to-End Rendering Pipeline (2026-11-28)
+
+- Created Pydantic `Event` and `AnnotationPlan` schema in `src/schema.py`.
+- Implemented pure deterministic frame renderer in `src/render.py`.
+- Implemented progressive highlight animation with multiply blending and edge micro-jitter.
+- Streamed frames directly to FFmpeg with aspect-preserving padding (`1920x1080`) and audio muxing (`-c:a copy`).
+- Verified with ffprobe: `output/test.mp4` (30 FPS, 71.80s, H.264 High, MP3 audio).
