@@ -108,3 +108,29 @@
 - Implemented pure deterministic frame renderer in `src/render.py`.
 - Progressive highlight animation with multiply blending and edge micro-jitter.
 - Streamed frames directly to FFmpeg with aspect-preserving padding (`1920x1080`) and audio muxing (`-c:a copy`).
+
+---
+
+## Phase 6: Humanized Stroke Rendering (2026-11-28)
+
+1. **Hershey Fonts Investigation & Math Fallbacks**:
+   - `HersheyFonts.load_default_font('futural')` was selected for its single-stroke vector clarity.
+   - Standard ASCII characters, brackets, and arithmetic operators are natively supported by `futural`.
+   - Math symbols ($\sqrt{}$, $^2$, subscripts) are absent in standard Hershey fonts:
+     * Developed procedural stroke fallback for radical sign $\sqrt{}$ with dynamic radicand overbar spanning.
+     * Developed scaled superscript ($58\%$) and subscript offsets for digit glyphs.
+   - Added character baseline jitter ($\pm 1.5$ px), rotation ($\pm 2^\circ$), size jitter ($\pm 4\%$), and Chaikin smoothing.
+   - Added $40-90$ ms pen-up pauses between characters.
+
+2. **Full Annotation Type Coverage (8 Types)**:
+   - Implemented `highlight`, `underline`, `circle`, `box`, `tick`, `arrow`, `write`, `draw`.
+   - Rough.js sketchy primitives for diagrams (axes, dashed legs, points, labels).
+   - Deterministic PRNG seeded from `SHA-256(event_id)`.
+
+3. **High-Quality Rendering & Compositing**:
+   - 2x supersampling ($2048 \times 1140$) downscaled to $1024 \times 570$ via `cv2.INTER_AREA`.
+   - Multiply blending for translucent yellow highlighter over slide content.
+   - Digital stylus pen cursor tracking the active stroke head, hidden when idle or during pen-up intervals.
+   - Generated stress-test video `output/test_all_strokes.mp4` and 8 mid-drawing previews in `output/stroke_previews/`.
+   - 52 total unit tests passing in 0.59s.
+

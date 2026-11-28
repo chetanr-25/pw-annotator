@@ -31,7 +31,7 @@
       "type": "write",
       "anchor_word_index": 41,
       "t_start": 17.07,
-      "t_end": 22.5,
+      "t_end": 24.5,
       "zone": "free_1",
       "text": "d = √[(x₂ - x₁)² + (y₂ - y₁)²]",
       "local_position": [
@@ -46,9 +46,9 @@
     {
       "id": "evt_4",
       "type": "write",
-      "anchor_word_index": 73,
-      "t_start": 30.97,
-      "t_end": 36.5,
+      "anchor_word_index": 83,
+      "t_start": 35.81,
+      "t_end": 44.65,
       "zone": "free_1",
       "text": "d = √[(4 - 1)² + (6 - 2)²]",
       "local_position": [
@@ -82,7 +82,7 @@
       "type": "write",
       "anchor_word_index": 124,
       "t_start": 53.53,
-      "t_end": 57.5,
+      "t_end": 59.39,
       "zone": "free_1",
       "text": "d = √(9 + 16) = √25",
       "local_position": [
@@ -99,7 +99,7 @@
       "type": "write",
       "anchor_word_index": 139,
       "t_start": 60.41,
-      "t_end": 64.0,
+      "t_end": 64.17,
       "zone": "free_1",
       "text": "d = 5 units",
       "local_position": [
@@ -115,8 +115,8 @@
     {
       "id": "evt_8",
       "type": "tick",
-      "anchor_word_index": 150,
-      "t_start": 65.37,
+      "anchor_word_index": 151,
+      "t_start": 65.75,
       "t_end": 67.5,
       "target": "r4",
       "text": "Correct Option (C)",

@@ -1,10 +1,29 @@
-faster-whisper
-pillow
-numpy
-opencv-python
-pycairo
-easyocr
-hershey-fonts
-pydantic
-python-dotenv
-google-genai
+# Core ML & Transcription
+faster-whisper>=1.0.0
+easyocr>=1.7.0
+torch
+torchvision
+
+# Computer Vision & Vector Rendering
+pillow>=10.0.0
+numpy>=1.24.0
+opencv-python>=4.8.0
+pycairo>=1.26.0
+Hershey-Fonts>=2.0.0
+
+# Audio & Media Handling
+av>=12.0.0
+
+# LLM Planning & Validation
+google-genai>=1.0.0
+pydantic>=2.0.0
+python-dotenv>=1.0.0
+
+# Interactive Web Application
+streamlit>=1.35.0
+
+# External System Dependencies (must be installed via system package manager e.g. brew):
+# - ffmpeg (and ffprobe) >= 5.0
+# - cairo (libcairo2-dev on Linux, cairo on macOS via brew)
+# - pkg-config
+

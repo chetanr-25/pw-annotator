@@ -1,13 +1,16 @@
 """Command-line interface for PW-Annotator."""
 
 import argparse
+import copy
 import json
 import math
 import os
 import subprocess
 import sys
 import time
-from typing import Optional
+from typing import Any, Dict, List, Optional, Tuple
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 import cv2
 import numpy as np
@@ -49,6 +52,76 @@ def get_audio_duration(audio_path: str) -> float:
     raise RuntimeError(f"Failed to determine audio duration for: {audio_path}")
 
 
+def scale_event_data_if_needed(raw_data: Any, target_w: int, target_h: int) -> Tuple[Any, float, float]:
+    """Scale annotation coordinates if the events JSON was planned for different dimensions or uses normalized coords."""
+    events_list = raw_data.get("events", []) if isinstance(raw_data, dict) else (raw_data if isinstance(raw_data, list) else [])
+    src_dims = raw_data.get("image_dimensions", {}) if isinstance(raw_data, dict) else {}
+    src_w = float(src_dims.get("width", target_w))
+    src_h = float(src_dims.get("height", target_h))
+
+    sx = float(target_w) / max(1.0, src_w)
+    sy = float(target_h) / max(1.0, src_h)
+
+    needs_scale = (abs(sx - 1.0) > 1e-4 or abs(sy - 1.0) > 1e-4)
+
+    scaled_events = []
+    for ev in events_list:
+        ev_copy = copy.deepcopy(ev)
+        box = ev_copy.get("bbox") or ev_copy.get("resolved_bbox")
+        if box and len(box) == 4:
+            # Check if normalized in [0, 1]
+            if all(0.0 <= float(v) <= 1.0 for v in box) and (box[2] > box[0] or box[3] > box[1]):
+                ev_copy["bbox"] = [
+                    round(float(box[0]) * target_w, 1),
+                    round(float(box[1]) * target_h, 1),
+                    round(float(box[2]) * target_w, 1),
+                    round(float(box[3]) * target_h, 1),
+                ]
+                ev_copy["resolved_bbox"] = copy.deepcopy(ev_copy["bbox"])
+            elif needs_scale:
+                ev_copy["bbox"] = [
+                    round(float(box[0]) * sx, 1),
+                    round(float(box[1]) * sy, 1),
+                    round(float(box[2]) * sx, 1),
+                    round(float(box[3]) * sy, 1),
+                ]
+                ev_copy["resolved_bbox"] = copy.deepcopy(ev_copy["bbox"])
+
+        if needs_scale:
+            if "resolved_target_bbox" in ev_copy and ev_copy["resolved_target_bbox"]:
+                tb = ev_copy["resolved_target_bbox"]
+                ev_copy["resolved_target_bbox"] = [round(tb[0] * sx, 1), round(tb[1] * sy, 1), round(tb[2] * sx, 1), round(tb[3] * sy, 1)]
+            if "resolved_zone_bbox" in ev_copy and ev_copy["resolved_zone_bbox"]:
+                zb = ev_copy["resolved_zone_bbox"]
+                ev_copy["resolved_zone_bbox"] = [round(zb[0] * sx, 1), round(zb[1] * sy, 1), round(zb[2] * sx, 1), round(zb[3] * sy, 1)]
+            if "resolved_position" in ev_copy and ev_copy["resolved_position"]:
+                pos = ev_copy["resolved_position"]
+                ev_copy["resolved_position"] = [round(pos[0] * sx, 1), round(pos[1] * sy, 1)]
+            if "font_size" in ev_copy:
+                ev_copy["font_size"] = round(ev_copy["font_size"] * sy, 1)
+            if "line_height" in ev_copy:
+                ev_copy["line_height"] = round(ev_copy["line_height"] * sy, 1)
+            if "resolved_primitives" in ev_copy and isinstance(ev_copy["resolved_primitives"], list):
+                for prim in ev_copy["resolved_primitives"]:
+                    if "points" in prim and isinstance(prim["points"], list):
+                        prim["points"] = [[round(p[0] * sx, 1), round(p[1] * sy, 1)] for p in prim["points"]]
+                    if "position" in prim and isinstance(prim["position"], (list, tuple)):
+                        prim["position"] = [round(prim["position"][0] * sx, 1), round(prim["position"][1] * sy, 1)]
+                    if "thickness" in prim:
+                        prim["thickness"] = round(prim["thickness"] * ((sx + sy) / 2.0), 1)
+                    if "font_size" in prim:
+                        prim["font_size"] = round(prim["font_size"] * sy, 1)
+
+        scaled_events.append(ev_copy)
+
+    if isinstance(raw_data, dict):
+        result_data = copy.deepcopy(raw_data)
+        result_data["events"] = scaled_events
+        result_data["image_dimensions"] = {"width": target_w, "height": target_h}
+        return result_data, sx, sy
+    return scaled_events, sx, sy
+
+
 def render_video(
     events_path: str,
     output_path: str,
@@ -88,8 +161,11 @@ def render_video(
     # 3. Load and validate events
     with open(events_path, "r", encoding="utf-8") as f:
         raw_data = json.load(f)
-    plan = AnnotationPlan.from_data(raw_data)
+    scaled_data, sx, sy = scale_event_data_if_needed(raw_data, bg_w, bg_h)
+    plan = AnnotationPlan.from_data(scaled_data)
     print(f"[2/5] Loaded and validated {len(plan.events)} event(s) from {events_path}")
+    if abs(sx - 1.0) > 1e-4 or abs(sy - 1.0) > 1e-4:
+        print(f"      Canvas Auto-Scaling: ({sx:.3f}x, {sy:.3f}y) -> target ({bg_w}x{bg_h})")
     for idx, ev in enumerate(plan.events, 1):
         print(f"      Event {idx} [{ev.id}]: type={ev.type}, t=[{ev.t_start:.2f}s -> {ev.t_end:.2f}s], bbox={ev.bbox}")
 
@@ -179,15 +255,98 @@ def render_video(
 
 
 def main(args: Optional[list] = None) -> int:
-    """CLI entrypoint."""
+    """CLI entrypoint supporting run, render-only, and legacy render."""
     parser = argparse.ArgumentParser(
         prog="pw-annotator",
         description="PW-Annotator: Automated Educational Video Annotation System",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    # Subcommand: render
-    render_parser = subparsers.add_parser("render", help="Render video from annotations JSON")
+    # --------------------------------------------------------------------------
+    # Subcommand: run (Complete End-to-End Pipeline)
+    # --------------------------------------------------------------------------
+    run_parser = subparsers.add_parser("run", help="Run complete end-to-end annotation pipeline")
+    run_parser.add_argument(
+        "--image",
+        default="inputs/background.png",
+        help="Path to question background image (default: inputs/background.png)",
+    )
+    run_parser.add_argument(
+        "--audio",
+        default="inputs/audio.mpeg",
+        help="Path to teacher audio file (default: inputs/audio.mpeg)",
+    )
+    run_parser.add_argument(
+        "--out",
+        default="output/final.mp4",
+        help="Path to output MP4 video file (default: output/final.mp4)",
+    )
+    run_parser.add_argument(
+        "--fps",
+        type=int,
+        default=30,
+        help="Target video framerate (default: 30)",
+    )
+    run_parser.add_argument(
+        "--sync-offset",
+        type=float,
+        default=0.3,
+        help="Audio-visual synchronization offset in seconds (default: 0.3)",
+    )
+    run_parser.add_argument(
+        "--fallback",
+        action="store_true",
+        help="Use manual annotation fallback if Gemini API is unavailable or fails",
+    )
+    run_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Regenerate all pipeline stages instead of reusing cached results",
+    )
+    run_parser.add_argument(
+        "--model",
+        default=None,
+        help="Gemini model name override (default: gemini-2.5-flash)",
+    )
+
+    # --------------------------------------------------------------------------
+    # Subcommand: render-only (Fast re-render from resolved annotations)
+    # --------------------------------------------------------------------------
+    render_only_parser = subparsers.add_parser(
+        "render-only",
+        help="Fast re-render directly from resolved annotations without re-running OCR or Gemini",
+    )
+    render_only_parser.add_argument(
+        "--out",
+        default="output/final.mp4",
+        help="Path to output MP4 video file (default: output/final.mp4)",
+    )
+    render_only_parser.add_argument(
+        "--fps",
+        type=int,
+        default=30,
+        help="Target video framerate (default: 30)",
+    )
+    render_only_parser.add_argument(
+        "--events",
+        default="build/annotations.resolved.json",
+        help="Path to resolved annotations JSON (default: build/annotations.resolved.json)",
+    )
+    render_only_parser.add_argument(
+        "--image",
+        default="inputs/background.png",
+        help="Path to background image (default: inputs/background.png)",
+    )
+    render_only_parser.add_argument(
+        "--audio",
+        default="inputs/audio.mpeg",
+        help="Path to audio narration file (default: inputs/audio.mpeg)",
+    )
+
+    # --------------------------------------------------------------------------
+    # Subcommand: render (Legacy / Direct)
+    # --------------------------------------------------------------------------
+    render_parser = subparsers.add_parser("render", help="Render video from annotations JSON (legacy)")
     render_parser.add_argument(
         "--events",
         required=True,
@@ -229,7 +388,41 @@ def main(args: Optional[list] = None) -> int:
 
     parsed = parser.parse_args(args)
 
-    if parsed.command == "render":
+    if parsed.command == "run":
+        try:
+            from src.pipeline import PipelineRunner
+            runner = PipelineRunner(
+                image_path=parsed.image,
+                audio_path=parsed.audio,
+                output_path=parsed.out,
+                fps=parsed.fps,
+                sync_offset=parsed.sync_offset,
+                fallback=parsed.fallback,
+                force=parsed.force,
+                model_name=parsed.model,
+            )
+            runner.run()
+            return 0
+        except Exception as e:
+            print(f"❌ Error during pipeline execution: {e}", file=sys.stderr)
+            return 1
+
+    elif parsed.command == "render-only":
+        try:
+            from src.pipeline import run_render_only
+            run_render_only(
+                resolved_path=parsed.events,
+                output_path=parsed.out,
+                image_path=parsed.image,
+                audio_path=parsed.audio,
+                fps=parsed.fps,
+            )
+            return 0
+        except Exception as e:
+            print(f"❌ Error during render-only: {e}", file=sys.stderr)
+            return 1
+
+    elif parsed.command == "render":
         try:
             render_video(
                 events_path=parsed.events,

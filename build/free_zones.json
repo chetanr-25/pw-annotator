@@ -3,12 +3,12 @@
     "id": "free_1",
     "bbox": [
       200.0,
-      160.0,
+      159.9,
       1000.0,
       550.0
     ],
     "hint": "right_of_options",
-    "area": 312000,
+    "area": 312080,
     "is_alternative_workspace": true,
     "overlaps_with": [
       {
@@ -21,7 +21,7 @@
           550.0
         ],
         "overlap_area": 196000,
-        "overlap_pct_self": 62.82,
+        "overlap_pct_self": 62.8,
         "overlap_pct_other": 81.88,
         "relationship": "partial_overlap"
       }
@@ -54,7 +54,7 @@
         ],
         "overlap_area": 196000,
         "overlap_pct_self": 81.88,
-        "overlap_pct_other": 62.82,
+        "overlap_pct_other": 62.8,
         "relationship": "partial_overlap"
       },
       {

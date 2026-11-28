@@ -142,3 +142,85 @@
   - Filter graph scales and pads to 1920x1080 without geometric distortion.
   - Audio muxing via stream copy (`-c:a copy`) preserving exact 48kHz stereo bitstream.
   - Total video duration set to audio duration + 1.0s (71.80s).
+
+---
+
+## 2026-11-28 — Phase 6: Humanized Stroke Rendering & Dynamic Stylus Animation
+
+### Overview & Architecture
+Upgraded `src/strokes.py` and `src/render.py` to transform rigid geometric annotations into fluid, hand-drawn vector paths mimicking a teacher writing on a digital whiteboard.
+
+### 1. Vector Stroke Engine (`src/strokes.py`)
+- **True Single-Stroke Handwriting**:
+  - Leveraged `HersheyFonts` (`futural` font) yielding clean vector paths rather than standard filled computer font glyphs.
+  - Built procedural vector fallbacks for mathematical symbols absent in standard Hershey fonts:
+    * Radical sign ($\sqrt{}$): dynamic check-like hook followed by an overbar spanning the length of the radicand expression.
+    * Superscripts ($^2$): scaled to 58% and translated upwards by $-0.45 \times \text{font\_size}$.
+    * Subscripts ($_{1}, _{2}, _{3}, _{4}$): scaled to 58% and translated downwards by $+0.25 \times \text{font\_size}$.
+    * Preserved all ASCII math operators ($+, -, =, (, ), [, ]$, etc.).
+  - Organic humanization: per-character baseline jitter ($\pm 1.5$ px), rotation jitter ($\pm 2.0^\circ$), and scale variation ($\pm 4\%$).
+  - Smooth curvature: applied Chaikin's corner-cutting algorithm.
+  - Inter-character pen-up pauses: $40$ to $90$ ms.
+
+- **Supported Annotation Types**:
+  - `highlight`: wide translucent yellow marker ($\alpha \approx 0.35$), low-frequency edge wobble ($\pm 1.5$ px), rounded ends, 6 px lateral extension.
+  - `underline`: hand-drawn stroke with tilt ($\pm 1.5^\circ$), natural wobble, thickness $2-4$ px, optional second accent stroke.
+  - `circle`: hand-drawn ellipse around target box with padding, begins at pseudo-random angle, continues $15\%$ beyond full revolution ($2.3\pi$) with crossing endpoints and radius jitter.
+  - `box`: 4-stroke slightly irregular rectangle with subtle corner overshoots ($3-5$ px) and pen-up delays.
+  - `tick`: two-stroke teacher checkmark (short descending section, steep upward flick).
+  - `arrow`: curved shaft followed by two short arrowhead wings.
+  - `write`: multi-line single-stroke handwritten equations.
+  - `draw`: rough.js style sketchy primitives (axes, points, dashed triangle legs, side labels, hypotenuse) with double-strokes and endpoint jitter.
+
+- **Deterministic Seeding**:
+  - All organic randomness seeded strictly from `SHA-256(event["id"])`, ensuring frame-identical reproducibility across runs.
+
+### 2. High-Fidelity Rendering Pipeline (`src/render.py`)
+- **Anti-Aliasing & Supersampling**:
+  - Frames rendered at 2x supersampling resolution ($2048 \times 1140$) in Cairo ARGB32.
+  - Downscaled to target $1024 \times 570$ using OpenCV area interpolation (`cv2.INTER_AREA`), achieving subpixel smoothness with zero edge aliasing.
+- **Progressive Reveal & Timing**:
+  - Computed progressive reveal using cumulative Euclidean path length rather than point counts.
+  - Cubic smoothstep acceleration/deceleration (`ease_in_out`).
+  - Active pen-up pause awareness: hides pen indicator and halts drawing during character and stroke transitions.
+- **Stylus Pen-Tip Indicator**:
+  - Renders a multi-layered digital stylus nib (outer halo, body bead, specular glint) precisely at the head of the active stroke.
+  - Disappears cleanly when drawing is idle or during pen-up intervals.
+- **Multiply Layer Blending**:
+  - Highlights blended via multiply formula: $B_{out} = B_{orig} \times (1 - \alpha) + (B_{orig} \times C_{yellow} / 255) \times \alpha$.
+  - Slide text underneath remains 100% black and sharp without fading or obscuration.
+
+### 3. Stress-Test Video & Visual Previews
+- Generated `output/test_all_strokes.mp4` ($16.0$s, 30 FPS, $1024 \times 570$, 480 frames, H.264).
+- Extracted 8 mid-drawing preview frames capturing the active pen cursor into `output/stroke_previews/`:
+  `highlight.png`, `underline.png`, `circle.png`, `box.png`, `tick.png`, `arrow.png`, `write.png`, `draw.png`.
+
+---
+
+## 2026-11-28 — Phase 6: Visual Refinement (Second Pass)
+
+### Visual Improvements & Polish
+1. **Mathematical Handwriting**:
+   - Operator breathing room: added dedicated horizontal padding around `=`, `+`, and `-` operators to eliminate crowded math glyphs.
+   - Brackets enclosure: added $1.15\times$ vertical stretch to brackets `[` and `]` so expressions with exponents ($^2$) sit comfortably inside without collision.
+   - Dynamic stroke thickness: downstrokes are rendered slightly firmer ($3.0-3.2$ px) while crossbars and ascenders are slightly lighter ($2.6-2.8$ px).
+   - Radical sign $\sqrt{}$: refined the radical check hook geometry and added a subtle terminal downward flick at the end of the overbar.
+   - Superscripts and subscripts: refined scaling ($56\%$) and baseline shifts ($-12.5$ for $^2$, $+5.5$ for subscripts), ensuring clean vertical clearance under the radical overbar.
+
+2. **Coordinate Diagram & Geometry**:
+   - Layout zone repositioned to `[520.0, 140.0, 940.0, 410.0]` in the upper-right quadrant, avoiding the central watermark and providing spacious breathing room above the lower proof steps.
+   - Geometrically accurate $(3, 4, 5)$ right triangle: $\Delta x = 33$, $\Delta y = 44$, giving an exact $\Delta y / \Delta x = 4/3 = 1.3333$ aspect ratio and hypotenuse $55$ ($5$ units).
+   - Dashed legs: rendered with Cairo's native `[8.0, 6.0]` dash pattern for crisp, visible dashed lines.
+   - Point labels cleanly separated from point markers ($A(1,2)$ offset to the left, $B(4,6)$ offset to the top-right).
+   - Side labels $3$ and $4$ placed close to their respective legs without overlap.
+   - Hypotenuse label $5$ clearly positioned above the hypotenuse.
+
+3. **Arrow & Box**:
+   - Arrow: smooth parabolic bow along the shaft with arrowhead wings meeting seamlessly at the tip without overshoot.
+   - Box: added natural multi-point edge waviness with organic corner overshoots ($3-5$ px) while preserving rectangular clarity.
+
+4. **Pen Cursor**:
+   - Added clean pen-lift within the final 15 ms of each stroke ($norm\_u \ge 0.985$) so the cursor does not linger at the end of completed strokes.
+   - Fully disappears during inter-character and inter-stroke pen-up pauses.
+
+

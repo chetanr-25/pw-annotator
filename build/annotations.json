@@ -69,11 +69,11 @@
       "type": "write",
       "anchor_word_index": 41,
       "t_start": 17.07,
-      "t_end": 22.5,
+      "t_end": 24.5,
       "target": null,
       "zone": "free_1",
       "text": "d = √[(x₂ - x₁)² + (y₂ - y₁)²]",
-      "duration": 5.43,
+      "duration": 7.43,
       "style": {
         "color": "#004080",
         "font_size": 22
@@ -85,31 +85,31 @@
       ],
       "resolved_zone_bbox": [
         200.0,
-        160.0,
+        159.9,
         1000.0,
         550.0
       ],
       "resolved_position": [
         240.0,
-        183.4
+        183.3
       ],
       "resolved_bbox": [
         240.0,
-        183.4,
+        183.3,
         600.0,
-        211.4
+        211.3
       ]
     },
     {
       "id": "evt_4",
       "type": "write",
-      "anchor_word_index": 73,
-      "t_start": 30.97,
-      "t_end": 36.5,
+      "anchor_word_index": 83,
+      "t_start": 35.81,
+      "t_end": 44.65,
       "target": null,
       "zone": "free_1",
       "text": "d = √[(4 - 1)² + (6 - 2)²]",
-      "duration": 5.53,
+      "duration": 8.84,
       "style": {
         "color": "#004080",
         "font_size": 22
@@ -121,19 +121,19 @@
       ],
       "resolved_zone_bbox": [
         200.0,
-        160.0,
+        159.9,
         1000.0,
         550.0
       ],
       "resolved_position": [
         240.0,
-        253.6
+        253.5
       ],
       "resolved_bbox": [
         240.0,
-        253.6,
+        253.5,
         552.0,
-        281.6
+        281.5
       ]
     },
     {
@@ -157,19 +157,19 @@
       ],
       "resolved_zone_bbox": [
         200.0,
-        160.0,
+        159.9,
         1000.0,
         550.0
       ],
       "resolved_position": [
         240.0,
-        323.8
+        323.7
       ],
       "resolved_bbox": [
         240.0,
-        323.8,
+        323.7,
         408.0,
-        351.8
+        351.7
       ]
     },
     {
@@ -177,11 +177,11 @@
       "type": "write",
       "anchor_word_index": 124,
       "t_start": 53.53,
-      "t_end": 57.5,
+      "t_end": 59.39,
       "target": null,
       "zone": "free_1",
       "text": "d = √(9 + 16) = √25",
-      "duration": 3.97,
+      "duration": 5.86,
       "style": {
         "color": "#004080",
         "font_size": 22
@@ -193,7 +193,7 @@
       ],
       "resolved_zone_bbox": [
         200.0,
-        160.0,
+        159.9,
         1000.0,
         550.0
       ],
@@ -213,11 +213,11 @@
       "type": "write",
       "anchor_word_index": 139,
       "t_start": 60.41,
-      "t_end": 64.0,
+      "t_end": 64.17,
       "target": null,
       "zone": "free_1",
       "text": "d = 5 units",
-      "duration": 3.59,
+      "duration": 3.76,
       "style": {
         "color": "#008020",
         "font_size": 24,
@@ -230,7 +230,7 @@
       ],
       "resolved_zone_bbox": [
         200.0,
-        160.0,
+        159.9,
         1000.0,
         550.0
       ],
@@ -248,13 +248,13 @@
     {
       "id": "evt_8",
       "type": "tick",
-      "anchor_word_index": 150,
-      "t_start": 65.37,
+      "anchor_word_index": 151,
+      "t_start": 65.75,
       "t_end": 67.5,
       "target": "r4",
       "zone": null,
       "text": "Correct Option (C)",
-      "duration": 2.13,
+      "duration": 1.75,
       "style": {
         "color": "#009900",
         "stroke_width": 3

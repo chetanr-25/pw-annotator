@@ -31,6 +31,10 @@ output/
 tmp/
 temp/
 /tmp/
+build/temp_uploads/
+build/cache_manifest.json
+build/image_analysis.json
+build/annotations.gemini.json
 *.wav
 
 # Cache directories & Model downloads

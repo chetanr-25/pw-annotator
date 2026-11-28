@@ -43,10 +43,10 @@ STRICT RULES:
 9. Each event must have a valid timestamp taken directly from the transcript.
 10. The event must begin when the teacher says the relevant word or phrase. Do not invent timestamps.
 11. Use the timestamp of the first relevant word as the event's start time.
-12. Keep durations proportional to content:
-    - Writing: approximately 0.12 seconds per character.
-    - Highlights: approximately 0.6–1.2 seconds.
-    - Other events: use sensible durations based on the action.
+12. Synchronize event durations to the teacher's spoken explanation:
+    - Writing events: start when the teacher begins explaining the expression and end when the teacher finishes speaking that phrase/step, so progressive handwriting reveals naturally in pace with the teacher's voice.
+    - Highlights: span the duration of reading the highlighted text.
+    - Answer markings (tick, box, circle): begin only when the teacher explicitly announces the answer option, lasting approximately 1.0–2.0 seconds.
 13. Do not create more than 12 events.
 14. Follow the teacher's actual explanation. Do not invent additional mathematical steps or change the teacher's solution.
 15. If the transcript is unclear or incomplete, do not fabricate missing explanations.

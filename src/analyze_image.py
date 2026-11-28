@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -12,6 +13,11 @@ import numpy as np
 
 
 DEFAULT_LOGO_BBOX = [840.0, 0.0, 1024.0, 150.0]
+
+
+def get_proportional_logo_bbox(w: float, h: float) -> List[float]:
+    """Calculate proportional top-right logo no-go zone for arbitrary dimensions."""
+    return [round(0.820 * w, 1), 0.0, float(w), round(0.263 * h, 1)]
 
 
 def run_easyocr(image_path: str, gpu: bool = False) -> List[Dict[str, Any]]:
@@ -39,10 +45,13 @@ def run_easyocr(image_path: str, gpu: bool = False) -> List[Dict[str, Any]]:
 def filter_and_group_ocr(
     detections: List[Dict[str, Any]],
     img_shape: Tuple[int, int, int],
-    logo_bbox: List[float] = DEFAULT_LOGO_BBOX,
+    logo_bbox: Optional[List[float]] = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """Filter out faint watermarks and logo text, then group into lines and tokens."""
     h, w, _ = img_shape
+
+    if logo_bbox is None:
+        logo_bbox = get_proportional_logo_bbox(float(w), float(h))
 
     lx1, ly1, lx2, ly2 = logo_bbox
 
@@ -205,10 +214,49 @@ def apply_manual_overrides(
     return final_lines, final_tokens
 
 
+def classify_slide_lines(
+    line_regions: List[Dict[str, Any]], w: float, h: float
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Classify detected OCR lines into header banner, question statement, options, and footer."""
+    header_lines = []
+    question_lines = []
+    option_lines = []
+    footer_lines = []
+
+    for l in line_regions:
+        text = l.get("text", "").strip()
+        y1, y2 = l["bbox"][1], l["bbox"][3]
+
+        # 1. Footer / Answer Strip (bottom section, or contains correct answer)
+        if y1 > 0.85 * h or re.search(r"correct\s*answer", text, re.IGNORECASE):
+            footer_lines.append(l)
+            continue
+
+        # 2. Header / Topic banner at very top of slide
+        if y2 < 0.16 * h and not re.match(r"^(Q\b|Q\.|\d+\.|\([A-D]\))", text, re.I):
+            header_lines.append(l)
+            continue
+
+        # 3. Explicit options labels
+        if re.match(r"^(Options?:?|\([A-Da-d0-9]\)|[A-Da-d0-9]\)|\b[A-Da-d0-9]\.)", text, re.I):
+            option_lines.append(l)
+            continue
+
+        # 4. If options block has already started and this line is in the left column, group with options
+        if option_lines and l["bbox"][0] < 0.38 * w:
+            option_lines.append(l)
+            continue
+
+        # Otherwise it's part of the question statement
+        question_lines.append(l)
+
+    return header_lines, question_lines, option_lines, footer_lines
+
+
 def detect_free_zones(
     img_bgr: np.ndarray,
     line_regions: List[Dict[str, Any]],
-    logo_bbox: List[float] = DEFAULT_LOGO_BBOX,
+    logo_bbox: Optional[List[float]] = None,
     safety_margin: int = 30,
 ) -> List[Dict[str, Any]]:
     """Detect available blank rectangular zones for annotations.
@@ -221,6 +269,8 @@ def detect_free_zones(
     5. Sort by descending area.
     """
     h, w, _ = img_bgr.shape
+    if logo_bbox is None:
+        logo_bbox = get_proportional_logo_bbox(float(w), float(h))
     gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
 
     # 1. Dark ink threshold (detects real text & logo, ignores faint watermark ~240)
@@ -253,63 +303,80 @@ def detect_free_zones(
     # Exclude watermark area from residual dark ink
     obstacle_mask = cv2.bitwise_or(obstacle_mask, dilated_ink)
 
-    # Calculate actual text bounds to define contextual spatial zones
-    question_bbox = line_regions[0]["bbox"] if line_regions else [28, 56, 700, 90]
-    options_boxes = line_regions[1:] if len(line_regions) > 1 else []
+    # Classify slide lines semantically to accurately compute contextual writing zones
+    header_lines, question_lines, option_lines, footer_lines = classify_slide_lines(
+        line_regions, float(w), float(h)
+    )
 
-    max_opt_x2 = max((b["bbox"][2] for b in options_boxes), default=150.0)
-    max_opt_y2 = max((b["bbox"][3] for b in options_boxes), default=270.0)
-    min_opt_x1 = min((b["bbox"][0] for b in options_boxes), default=27.0)
+    q_bottom = max((l["bbox"][3] for l in question_lines), default=round(0.18 * h, 1))
+    opt_right = max((l["bbox"][2] for l in option_lines), default=round(0.20 * w, 1))
+    opt_bottom = max((l["bbox"][3] for l in option_lines), default=round(0.50 * h, 1))
+    opt_left = min((l["bbox"][0] for l in option_lines), default=round(0.025 * w, 1))
+    footer_top = min((l["bbox"][1] for l in footer_lines), default=float(h))
+
+    right_pad = max(24.0, round(0.0234 * w, 1))
+    bottom_pad = max(20.0, round(0.0351 * h, 1))
+    min_x_free = max(float(opt_right + safety_margin), round(0.1953 * w, 1))
+
+    # Minimum usable dimensions for an annotation zone
+    min_usable_w = max(100.0, 120.0 * (float(w) / 1024.0))
+    min_usable_h = max(60.0, 75.0 * (float(h) / 570.0))
 
     candidate_zones = []
 
     # Candidate 1: Right of Options (Main mathematical solution workspace)
-    # Starts right of options + safety margin, below question + safety margin, bounded by logo on right
-    z1_x1 = max(float(max_opt_x2 + safety_margin), 200.0)
-    z1_y1 = float(max(question_bbox[3] + safety_margin, logo_bbox[3] + 10.0))
-    z1_x2 = float(min(w - 24, 1000.0))
-    z1_y2 = float(h - 20)
-    if z1_x2 > z1_x1 and z1_y2 > z1_y1:
+    # Starts right of options + safety margin, below question + safety margin, bounded by logo on right and footer on bottom
+    z1_x1 = min_x_free
+    z1_y1 = float(max(q_bottom + safety_margin, logo_bbox[3] + 10.0))
+    z1_x2 = float(w - right_pad)
+    z1_y2 = float(min(h - bottom_pad, footer_top - 10.0))
+    if (z1_x2 - z1_x1 >= min_usable_w) and (z1_y2 - z1_y1 >= min_usable_h):
         candidate_zones.append({
             "id": "free_1",
-            "bbox": [z1_x1, z1_y1, z1_x2, z1_y2],
+            "bbox": [round(z1_x1, 1), round(z1_y1, 1), round(z1_x2, 1), round(z1_y2, 1)],
             "hint": "right_of_options",
         })
 
-    # Candidate 2: Bottom Wide Workspace (Full-width workspace spanning below all options)
-    z2_x1 = float(min_opt_x1)
-    z2_y1 = float(max_opt_y2 + safety_margin)
-    z2_x2 = float(min(w - 24, 1000.0))
-    z2_y2 = float(h - 20)
-    if z2_x2 > z2_x1 and z2_y2 > z2_y1:
+    # Candidate 2: Bottom Wide Workspace (Full-width workspace spanning below all options, above footer)
+    z2_x1 = float(opt_left)
+    z2_y1 = float(opt_bottom + safety_margin)
+    z2_x2 = float(w - right_pad)
+    z2_y2 = float(min(h - bottom_pad, footer_top - 10.0))
+    if (z2_x2 - z2_x1 >= min_usable_w) and (z2_y2 - z2_y1 >= min_usable_h):
         candidate_zones.append({
             "id": "free_2",
-            "bbox": [z2_x1, z2_y1, z2_x2, z2_y2],
+            "bbox": [round(z2_x1, 1), round(z2_y1, 1), round(z2_x2, 1), round(z2_y2, 1)],
             "hint": "bottom_spanning_workspace",
         })
 
-    # Candidate 3: Below Options (Directly underneath the options block)
-    z3_x1 = float(min_opt_x1)
-    z3_y1 = float(max_opt_y2 + safety_margin)
-    z3_x2 = float(max_opt_x2 + safety_margin)
-    z3_y2 = float(h - 20)
-    if z3_x2 > z3_x1 and z3_y2 > z3_y1:
+    # Candidate 3: Below Options (Directly underneath the options block, above footer)
+    z3_x1 = float(opt_left)
+    z3_y1 = float(opt_bottom + safety_margin)
+    z3_x2 = float(opt_right + safety_margin)
+    z3_y2 = float(min(h - bottom_pad, footer_top - 10.0))
+    if (z3_x2 - z3_x1 >= 60.0) and (z3_y2 - z3_y1 >= min_usable_h):
         candidate_zones.append({
             "id": "free_3",
-            "bbox": [z3_x1, z3_y1, z3_x2, z3_y2],
+            "bbox": [round(z3_x1, 1), round(z3_y1, 1), round(z3_x2, 1), round(z3_y2, 1)],
             "hint": "below_options",
         })
 
-    # Calculate area and sort descending
+    # Ensure every candidate zone strictly satisfies geometric validity (Requirement 5)
+    valid_zones = []
     for z in candidate_zones:
         bx1, by1, bx2, by2 = z["bbox"]
-        z["area"] = int(round((bx2 - bx1) * (by2 - by1)))
+        if bx1 < bx2 and by1 < by2 and bx1 >= 0.0 and by1 >= 0.0 and bx2 <= float(w) and by2 <= float(h):
+            z["area"] = int(round((bx2 - bx1) * (by2 - by1)))
+            valid_zones.append(z)
 
-    candidate_zones.sort(key=lambda z: z["area"], reverse=True)
+    # Sort descending by area
+    valid_zones.sort(key=lambda z: z["area"], reverse=True)
 
     # Re-assign sequential IDs after sorting
-    for idx, z in enumerate(candidate_zones, start=1):
+    for idx, z in enumerate(valid_zones, start=1):
         z["id"] = f"free_{idx}"
+
+    candidate_zones = valid_zones
 
     # Calculate pairwise overlaps and containment relationships
     for i, z1 in enumerate(candidate_zones):
@@ -445,8 +512,9 @@ def draw_debug_overlay(
         x1, y1, x2, y2 = [int(v) for v in z["bbox"]]
         cv2.rectangle(overlay, (x1, y1), (x2, y2), style["border"], 2)
 
-        # Draw crisp multi-line pill badge with white background
-        bx, by = style["label_pos"]
+        # Draw crisp multi-line pill badge with white background placed inside the zone
+        bx = max(10, min(w - 220, int(z["bbox"][0]) + 12))
+        by = max(10, min(h - 55, int(z["bbox"][1]) + 15))
         title_txt = style["badge_title"]
         sub_txt = style["badge_sub"]
 
@@ -495,8 +563,9 @@ def draw_debug_overlay(
         )
 
     # 6. Top Legend Header Card (Clean 2-tier design)
-    cv2.rectangle(overlay, (12, 5), (820, 43), (255, 255, 255), -1)
-    cv2.rectangle(overlay, (12, 5), (820, 43), (160, 160, 160), 1)
+    leg_w = min(w - 24, 808)
+    cv2.rectangle(overlay, (12, 5), (12 + leg_w, 43), (255, 255, 255), -1)
+    cv2.rectangle(overlay, (12, 5), (12 + leg_w, 43), (160, 160, 160), 1)
 
     # Legend Row 1: Line / Token / Logo
     cv2.rectangle(overlay, (20, 12), (30, 22), COLOR_LINE, -1)
@@ -529,8 +598,8 @@ def analyze_image(
     regions_output_path: str = "build/regions.json",
     free_zones_output_path: str = "build/free_zones.json",
     overlay_output_path: str = "build/debug_overlay.png",
-    override_path: str = "inputs/regions_override.json",
-    logo_bbox: List[float] = DEFAULT_LOGO_BBOX,
+    override_path: Optional[str] = "inputs/regions_override.json",
+    logo_bbox: Optional[List[float]] = None,
     gpu: bool = False,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]]]:
     """Complete image analysis pipeline."""
@@ -538,14 +607,24 @@ def analyze_image(
     if img_bgr is None:
         raise FileNotFoundError(f"Failed to read image at: {image_path}")
 
+    h, w, _ = img_bgr.shape
+    if logo_bbox is None:
+        logo_bbox = get_proportional_logo_bbox(float(w), float(h))
+
     # 1. OCR
     raw_detections = run_easyocr(image_path, gpu=gpu)
 
     # 2. Group into lines and tokens
     line_regions, token_regions = filter_and_group_ocr(raw_detections, img_bgr.shape, logo_bbox=logo_bbox)
 
-    # 3. Apply overrides if present
-    line_regions, token_regions = apply_manual_overrides(line_regions, token_regions, override_path=override_path)
+    # 3. Apply overrides if present (only for default inputs/background.png unless explicitly specified)
+    effective_override = override_path
+    if effective_override == "inputs/regions_override.json":
+        if os.path.basename(image_path) != "background.png":
+            effective_override = None
+
+    if effective_override:
+        line_regions, token_regions = apply_manual_overrides(line_regions, token_regions, override_path=effective_override)
 
     # 4. Detect free zones
     free_zones = detect_free_zones(img_bgr, line_regions, logo_bbox=logo_bbox)

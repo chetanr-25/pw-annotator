@@ -106,3 +106,42 @@ Ran 10 tests in 0.184s - OK
 - **Video Resolution**: 1920x1080 (padded without distortion).
 - **Framerate**: 30 FPS.
 - **Audio Stream**: Preserved 48 kHz stereo bitstream.
+
+---
+
+## 5. Phase 6 Humanized Stroke & Rendering Verification
+
+### Stress-Test Video (`output/test_all_strokes.mp4`)
+Verified via `ffprobe -v error -show_format -show_streams output/test_all_strokes.mp4`:
+- **Dimensions**: `1024 x 570` (progressive, no distortion).
+- **Framerate**: `30.00` FPS (`r_frame_rate=30/1`).
+- **Duration**: `16.000000` seconds (`nb_frames=480`).
+- **Video Codec**: H.264 / AVC (`avc1`, High Profile, Level 3.1).
+- **Pixel Format**: `yuv420p`.
+
+### Mid-Drawing Preview PNGs (`output/stroke_previews/`)
+Inspected and verified at $1024 \times 570 \times 3$:
+1. `highlight.png` ($t=1.00$s): Translucent yellow marker sweep with edge wobble and active pen cursor at $(226.5, 69.9)$.
+2. `underline.png` ($t=3.00$s): Hand-drawn blue underline with tilt and active pen cursor at $(493.0, 94.6)$.
+3. `circle.png` ($t=5.00$s): Red ellipse encircling target with crossing endpoints and pen cursor at $(645.1, 91.9)$.
+4. `box.png` ($t=7.20$s): 4-sided irregular hand-drawn box with corner overshoots and pen cursor at $(137.8, 237.8)$.
+5. `tick.png` ($t=9.10$s): Teacher checkmark with upward flick in progress and pen cursor at $(32.3, 215.2)$.
+6. `arrow.png` ($t=11.00$s): Curved arrow shaft with arrowhead in progress and pen cursor at $(236.7, 214.7)$.
+7. `write.png` ($t=13.10$s): Single-stroke handwriting $d = \sqrt{(x_2 - x_1)^2 + (y_2 - y_1)^2} = 5$ with active pen cursor at $(513.1, 448.7)$.
+8. `draw.png` ($t=15.20$s): Refined coordinate axes, points $A(1,2)$, $B(4,6)$, visibly dashed right-triangle legs with exact $3:4$ ratio, side labels $3, 4$, hypotenuse, and label $5$ with active pen cursor.
+
+### Unit Test Execution (`tests/test_strokes.py`)
+```text
+test_all_supported_annotation_types_generate_paths ... ok
+test_different_seeds_produce_variations ... ok
+test_dimensions_preserved_after_supersampling ... ok
+test_highlight_transparency_and_non_destructive ... ok
+test_identical_seed_produces_identical_paths ... ok
+test_paths_contain_finite_coordinates ... ok
+test_pen_cursor_follows_stroke_head ... ok
+test_pen_cursor_hidden_when_idle ... ok
+test_pen_up_pauses_respected ... ok
+test_progressive_reveal_partial_lengths ... ok
+test_stroke_points_within_reasonable_boundaries ... ok
+Ran 11 new stroke tests (+ 41 existing Phase 1-5 tests = 52 total) in 0.568s - OK
+```

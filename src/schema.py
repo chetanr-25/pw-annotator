@@ -1,13 +1,14 @@
 """Schema definitions for PW-Annotator events and plans."""
 
 from typing import Any, Dict, List, Literal, Optional, Union
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 EventType = Literal[
     "highlight",
     "underline",
     "circle",
+    "box",
     "arrow",
     "write",
     "draw",
@@ -17,6 +18,8 @@ EventType = Literal[
 
 class Event(BaseModel):
     """An individual timed annotation event."""
+
+    model_config = ConfigDict(extra="allow")
 
     id: str = Field(..., description="Unique event identifier")
     type: EventType = Field(..., description="Type of visual annotation")
@@ -37,6 +40,14 @@ class Event(BaseModel):
         default_factory=dict,
         description="Additional rendering parameters (e.g. stroke_width, alpha, angle)",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def populate_bbox(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if "bbox" not in data and "resolved_bbox" in data:
+                data["bbox"] = data["resolved_bbox"]
+        return data
 
     @field_validator("bbox")
     @classmethod

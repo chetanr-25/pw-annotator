@@ -1,0 +1,384 @@
+{
+  "status": "validated",
+  "input_event_count": 8,
+  "validated_event_count": 8,
+  "sync_offset_applied": 0.3,
+  "min_event_duration": 0.5,
+  "min_write_gap": 0.15,
+  "image_dimensions": {
+    "width": 1024,
+    "height": 570
+  },
+  "referenced_regions": [
+    "r1_t11",
+    "r1_t7",
+    "r4"
+  ],
+  "referenced_zones": [
+    "free_1"
+  ],
+  "events": [
+    {
+      "id": "evt_1",
+      "type": "highlight",
+      "anchor_word_index": 13,
+      "t_start": 5.13,
+      "t_end": 6.8,
+      "target": "r1_t7",
+      "zone": null,
+      "text": "Point A",
+      "duration": 1.67,
+      "style": {
+        "color": "#FFE600",
+        "alpha": 0.4
+      },
+      "primitives": null,
+      "local_position": null,
+      "resolved_bbox": [
+        481.5,
+        49.0,
+        493.9,
+        92.0
+      ],
+      "original_t_start": 5.43,
+      "sync_offset_applied": 0.3,
+      "original_t_end": 6.8,
+      "resolved_target_bbox": [
+        481.5,
+        49.0,
+        493.9,
+        92.0
+      ]
+    },
+    {
+      "id": "evt_2",
+      "type": "highlight",
+      "anchor_word_index": 17,
+      "t_start": 7.09,
+      "t_end": 8.6,
+      "target": "r1_t11",
+      "zone": null,
+      "text": "Point (4, 6)",
+      "duration": 1.51,
+      "style": {
+        "color": "#FFE600",
+        "alpha": 0.4
+      },
+      "primitives": null,
+      "local_position": null,
+      "resolved_bbox": [
+        642.6,
+        49.0,
+        717.0,
+        92.0
+      ],
+      "original_t_start": 7.39,
+      "sync_offset_applied": 0.3,
+      "original_t_end": 8.6,
+      "resolved_target_bbox": [
+        642.6,
+        49.0,
+        717.0,
+        92.0
+      ]
+    },
+    {
+      "id": "evt_3",
+      "type": "write",
+      "anchor_word_index": 41,
+      "t_start": 16.77,
+      "t_end": 24.5,
+      "target": null,
+      "zone": "free_1",
+      "text": "d = √[(x₂ - x₁)² + (y₂ - y₁)²]",
+      "duration": 7.73,
+      "style": {
+        "color": "#004080",
+        "font_size": 22
+      },
+      "primitives": null,
+      "local_position": [
+        5.0,
+        6.0
+      ],
+      "resolved_zone_bbox": [
+        200.0,
+        159.9,
+        1000.0,
+        550.0
+      ],
+      "resolved_position": [
+        240.0,
+        183.3
+      ],
+      "resolved_bbox": [
+        240.0,
+        183.3,
+        676.8,
+        217.1
+      ],
+      "original_t_start": 17.07,
+      "sync_offset_applied": 0.3,
+      "original_t_end": 24.5,
+      "font_size": 26.0,
+      "line_height": 33.8,
+      "lines": [
+        "d = √[(x₂ - x₁)² + (y₂ - y₁)²]"
+      ],
+      "layout": {
+        "lines": [
+          "d = √[(x₂ - x₁)² + (y₂ - y₁)²]"
+        ],
+        "font_size": 26.0,
+        "line_height": 33.8,
+        "block_width": 436.8,
+        "block_height": 33.8
+      }
+    },
+    {
+      "id": "evt_4",
+      "type": "write",
+      "anchor_word_index": 83,
+      "t_start": 35.51,
+      "t_end": 44.65,
+      "target": null,
+      "zone": "free_1",
+      "text": "d = √[(4 - 1)² + (6 - 2)²]",
+      "duration": 9.14,
+      "style": {
+        "color": "#004080",
+        "font_size": 22
+      },
+      "primitives": null,
+      "local_position": [
+        5.0,
+        24.0
+      ],
+      "resolved_zone_bbox": [
+        200.0,
+        159.9,
+        1000.0,
+        550.0
+      ],
+      "resolved_position": [
+        240.0,
+        253.5
+      ],
+      "resolved_bbox": [
+        240.0,
+        253.5,
+        618.6,
+        287.3
+      ],
+      "original_t_start": 35.81,
+      "sync_offset_applied": 0.3,
+      "original_t_end": 44.65,
+      "font_size": 26.0,
+      "line_height": 33.8,
+      "lines": [
+        "d = √[(4 - 1)² + (6 - 2)²]"
+      ],
+      "layout": {
+        "lines": [
+          "d = √[(4 - 1)² + (6 - 2)²]"
+        ],
+        "font_size": 26.0,
+        "line_height": 33.8,
+        "block_width": 378.6,
+        "block_height": 33.8
+      }
+    },
+    {
+      "id": "evt_5",
+      "type": "write",
+      "anchor_word_index": 106,
+      "t_start": 45.19,
+      "t_end": 51.5,
+      "target": null,
+      "zone": "free_1",
+      "text": "d = √(3² + 4²)",
+      "duration": 6.31,
+      "style": {
+        "color": "#004080",
+        "font_size": 22
+      },
+      "primitives": null,
+      "local_position": [
+        5.0,
+        42.0
+      ],
+      "resolved_zone_bbox": [
+        200.0,
+        159.9,
+        1000.0,
+        550.0
+      ],
+      "resolved_position": [
+        240.0,
+        323.7
+      ],
+      "resolved_bbox": [
+        240.0,
+        323.7,
+        443.8,
+        357.5
+      ],
+      "original_t_start": 45.49,
+      "sync_offset_applied": 0.3,
+      "original_t_end": 51.5,
+      "font_size": 26.0,
+      "line_height": 33.8,
+      "lines": [
+        "d = √(3² + 4²)"
+      ],
+      "layout": {
+        "lines": [
+          "d = √(3² + 4²)"
+        ],
+        "font_size": 26.0,
+        "line_height": 33.8,
+        "block_width": 203.8,
+        "block_height": 33.8
+      }
+    },
+    {
+      "id": "evt_6",
+      "type": "write",
+      "anchor_word_index": 124,
+      "t_start": 53.23,
+      "t_end": 59.39,
+      "target": null,
+      "zone": "free_1",
+      "text": "d = √(9 + 16) = √25",
+      "duration": 6.16,
+      "style": {
+        "color": "#004080",
+        "font_size": 22
+      },
+      "primitives": null,
+      "local_position": [
+        5.0,
+        60.0
+      ],
+      "resolved_zone_bbox": [
+        200.0,
+        159.9,
+        1000.0,
+        550.0
+      ],
+      "resolved_position": [
+        240.0,
+        394.0
+      ],
+      "resolved_bbox": [
+        240.0,
+        394.0,
+        516.6,
+        427.8
+      ],
+      "original_t_start": 53.53,
+      "sync_offset_applied": 0.3,
+      "original_t_end": 59.39,
+      "font_size": 26.0,
+      "line_height": 33.8,
+      "lines": [
+        "d = √(9 + 16) = √25"
+      ],
+      "layout": {
+        "lines": [
+          "d = √(9 + 16) = √25"
+        ],
+        "font_size": 26.0,
+        "line_height": 33.8,
+        "block_width": 276.6,
+        "block_height": 33.8
+      }
+    },
+    {
+      "id": "evt_7",
+      "type": "write",
+      "anchor_word_index": 139,
+      "t_start": 60.11,
+      "t_end": 64.17,
+      "target": null,
+      "zone": "free_1",
+      "text": "d = 5 units",
+      "duration": 4.06,
+      "style": {
+        "color": "#008020",
+        "font_size": 24,
+        "bold": true
+      },
+      "primitives": null,
+      "local_position": [
+        5.0,
+        78.0
+      ],
+      "resolved_zone_bbox": [
+        200.0,
+        159.9,
+        1000.0,
+        550.0
+      ],
+      "resolved_position": [
+        240.0,
+        464.2
+      ],
+      "resolved_bbox": [
+        240.0,
+        464.2,
+        400.2,
+        498.0
+      ],
+      "original_t_start": 60.41,
+      "sync_offset_applied": 0.3,
+      "original_t_end": 64.17,
+      "font_size": 26.0,
+      "line_height": 33.8,
+      "lines": [
+        "d = 5 units"
+      ],
+      "layout": {
+        "lines": [
+          "d = 5 units"
+        ],
+        "font_size": 26.0,
+        "line_height": 33.8,
+        "block_width": 160.2,
+        "block_height": 33.8
+      }
+    },
+    {
+      "id": "evt_8",
+      "type": "tick",
+      "anchor_word_index": 151,
+      "t_start": 65.45,
+      "t_end": 67.5,
+      "target": "r4",
+      "zone": null,
+      "text": "Correct Option (C)",
+      "duration": 2.05,
+      "style": {
+        "color": "#009900",
+        "stroke_width": 3
+      },
+      "primitives": null,
+      "local_position": null,
+      "resolved_bbox": [
+        23.0,
+        195.0,
+        159.0,
+        233.0
+      ],
+      "original_t_start": 65.75,
+      "sync_offset_applied": 0.3,
+      "original_t_end": 67.5,
+      "resolved_target_bbox": [
+        23.0,
+        195.0,
+        159.0,
+        233.0
+      ]
+    }
+  ]
+}

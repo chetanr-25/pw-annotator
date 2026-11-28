@@ -3,6 +3,7 @@
 import argparse
 import copy
 import json
+import math
 import os
 import sys
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
@@ -32,27 +33,35 @@ DEFAULT_MIN_FONT_SIZE = 14.0
 
 def wrap_text_to_width(text: str, max_width: float, char_width: float) -> List[str]:
     """Greedily wrap text into lines that fit within max_width based on estimated char width."""
-    words = text.strip().split(" ")
-    lines: List[str] = []
-    curr_line: List[str] = []
-    curr_len: float = 0.0
+    if max_width <= 0.0 or char_width <= 0.0:
+        return [line.strip() for line in text.split("\n") if line.strip()]
 
-    for w in words:
-        w_len = len(w) * char_width
-        space_len = char_width if curr_line else 0.0
+    paragraphs = text.strip().split("\n")
+    all_lines: List[str] = []
 
-        if curr_line and (curr_len + space_len + w_len > max_width):
-            lines.append(" ".join(curr_line))
-            curr_line = [w]
-            curr_len = w_len
-        else:
-            curr_line.append(w)
-            curr_len += space_len + w_len
+    for para in paragraphs:
+        words = para.strip().split(" ")
+        curr_line: List[str] = []
+        curr_len: float = 0.0
 
-    if curr_line:
-        lines.append(" ".join(curr_line))
+        for w in words:
+            if not w:
+                continue
+            w_len = len(w) * char_width
+            space_len = char_width if curr_line else 0.0
 
-    return lines if lines else [text]
+            if curr_line and (curr_len + space_len + w_len > max_width):
+                all_lines.append(" ".join(curr_line))
+                curr_line = [w]
+                curr_len = w_len
+            else:
+                curr_line.append(w)
+                curr_len += space_len + w_len
+
+        if curr_line:
+            all_lines.append(" ".join(curr_line))
+
+    return all_lines if all_lines else [text]
 
 
 def compute_text_layout(
@@ -70,6 +79,12 @@ def compute_text_layout(
     Raises:
         ValueError if the text cannot fit even at min_font_size.
     """
+    if avail_w <= 0.0 or avail_h <= 0.0:
+        raise ValueError(
+            f"Text '{text}' cannot fit in allocated space (avail_w={avail_w:.1f}px, avail_h={avail_h:.1f}px). "
+            f"Available dimensions must be strictly positive."
+        )
+
     curr_size = float(preferred_font_size)
 
     while curr_size >= min_font_size:
@@ -106,7 +121,7 @@ def resolve_and_validate(
     regions: Union[List[Dict[str, Any]], Dict[str, Dict[str, Any]]],
     zones: Union[List[Dict[str, Any]], Dict[str, Dict[str, Any]]],
     transcript: Dict[str, Any],
-    image_shape: Tuple[int, int] = (1024, 570),
+    image_shape: Optional[Tuple[int, int]] = None,
     sync_offset: float = DEFAULT_SYNC_OFFSET,
     min_event_duration: float = DEFAULT_MIN_EVENT_DURATION,
     min_write_gap: float = DEFAULT_MIN_WRITE_GAP,
@@ -120,7 +135,7 @@ def resolve_and_validate(
         regions: OCR regions (list or dict by ID).
         zones: Free zones (list or dict by ID).
         transcript: Word-level transcript with total duration.
-        image_shape: (width, height) of background slide.
+        image_shape: (width, height) of background slide (resolved dynamically if None).
         sync_offset: Audio-visual sync offset (t_start = original - offset).
         min_event_duration: Enforced minimum duration for any event.
         min_write_gap: Enforced gap between consecutive writing events.
@@ -130,12 +145,33 @@ def resolve_and_validate(
     Returns:
         Structured validated output ready for deterministic rendering.
     """
-    img_w, img_h = image_shape
-    audio_duration = float(transcript.get("duration", 70.81))
-
     # Normalize regions and zones to dicts by ID
-    regions_by_id = {r["id"]: r for r in regions} if isinstance(regions, list) else regions
-    zones_by_id = {z["id"]: z for z in zones} if isinstance(zones, list) else zones
+    regions_by_id = {r["id"]: r for r in regions} if isinstance(regions, list) else dict(regions)
+    zones_by_id = {z["id"]: z for z in zones} if isinstance(zones, list) else dict(zones)
+
+    # Determine canvas dimensions dynamically
+    img_w, img_h = 1024, 570
+    if image_shape is not None and image_shape != (1024, 570):
+        img_w, img_h = image_shape
+    elif isinstance(events, dict) and "image_dimensions" in events:
+        dims = events["image_dimensions"]
+        img_w = int(dims.get("width", 1024))
+        img_h = int(dims.get("height", 570))
+    elif image_shape is not None:
+        img_w, img_h = image_shape
+
+    # Expand canvas if any OCR region or zone extends beyond baseline
+    all_max_x = [float(r["bbox"][2]) for r in regions_by_id.values() if "bbox" in r] + [float(z["bbox"][2]) for z in zones_by_id.values() if "bbox" in z]
+    all_max_y = [float(r["bbox"][3]) for r in regions_by_id.values() if "bbox" in r] + [float(z["bbox"][3]) for z in zones_by_id.values() if "bbox" in z]
+    if all_max_x:
+        img_w = max(img_w, int(math.ceil(max(all_max_x))))
+    if all_max_y:
+        img_h = max(img_h, int(math.ceil(max(all_max_y))))
+
+    # Scaling factor relative to 1024x570 baseline
+    scale_factor = float(img_h) / 570.0
+
+    audio_duration = float(transcript.get("duration", 70.81))
 
     # Extract raw events list
     if isinstance(events, AnnotationPlan):
@@ -250,8 +286,8 @@ def resolve_and_validate(
             zx1, zy1, zx2, zy2 = zone_box
             zw = zx2 - zx1
             zh = zy2 - zy1
-            margin_x = 24.0
-            margin_y = 20.0
+            margin_x = 24.0 * (float(img_w) / 1024.0)
+            margin_y = 20.0 * scale_factor
             avail_w = zw - 2 * margin_x
 
             evt["resolved_zone_bbox"] = zone_box
@@ -261,47 +297,133 @@ def resolve_and_validate(
                 if not text or not text.strip():
                     raise ValueError(f"Event '{evt['id']}': Write event missing text content")
 
-                # Initialize vertical cursor for this zone if first write
-                if zid not in zone_cursors:
-                    zone_cursors[zid] = zy1 + margin_y
-
-                current_y = zone_cursors[zid]
-                avail_h = zy2 - margin_y - current_y
-
-                lines, f_size, line_h, block_w, block_h = compute_text_layout(
-                    text=text,
-                    avail_w=avail_w,
-                    avail_h=avail_h,
-                    preferred_font_size=preferred_font_size,
-                    min_font_size=min_font_size,
+                # Candidate zones to try: requested zone first, then alternative zones ordered by area descending
+                other_zones = sorted(
+                    [z for z in zones_by_id if z != zid],
+                    key=lambda z: (zones_by_id[z].get("area", 0)),
+                    reverse=True,
                 )
+                candidate_zone_ids = [zid] + other_zones
+
+                scaled_pref_font = preferred_font_size * scale_factor
+                scaled_min_font = min_font_size * scale_factor
+
+                chosen_layout = None
+                chosen_zid = zid
+
+                # Pass 1: Try candidate zones with standard preferred/min font size
+                for candidate_zid in candidate_zone_ids:
+                    cz_box = [float(v) for v in zones_by_id[candidate_zid]["bbox"]]
+                    cz_w = cz_box[2] - cz_box[0]
+                    cz_h = cz_box[3] - cz_box[1]
+                    cz_margin_x = min(24.0 * (float(img_w) / 1024.0), cz_w * 0.12)
+                    cz_margin_y = min(20.0 * scale_factor, cz_h * 0.12)
+                    cz_avail_w = cz_w - 2.0 * cz_margin_x
+
+                    if cz_avail_w <= 20.0:
+                        continue
+
+                    # Determine vertical start position in candidate_zid
+                    c_cursor_y = zone_cursors.get(candidate_zid, cz_box[1] + cz_margin_y)
+                    cz_avail_h = cz_box[3] - cz_margin_y - c_cursor_y
+
+                    if cz_avail_h <= 20.0:
+                        continue
+
+                    try:
+                        lines, f_size, line_h, block_w, block_h = compute_text_layout(
+                            text=text,
+                            avail_w=cz_avail_w,
+                            avail_h=cz_avail_h,
+                            preferred_font_size=scaled_pref_font,
+                            min_font_size=scaled_min_font,
+                        )
+                        chosen_layout = (lines, f_size, line_h, block_w, block_h, cz_box, cz_margin_x, cz_margin_y, cz_avail_w, cz_avail_h, c_cursor_y)
+                        chosen_zid = candidate_zid
+                        break
+                    except ValueError:
+                        continue
+
+                # Pass 2: If no candidate zone fit at normal font sizes, try relaxing font size and margins
+                if chosen_layout is None:
+                    for candidate_zid in candidate_zone_ids:
+                        cz_box = [float(v) for v in zones_by_id[candidate_zid]["bbox"]]
+                        cz_w = cz_box[2] - cz_box[0]
+                        cz_h = cz_box[3] - cz_box[1]
+                        cz_margin_x = min(12.0 * (float(img_w) / 1024.0), cz_w * 0.06)
+                        cz_margin_y = min(12.0 * scale_factor, cz_h * 0.06)
+                        cz_avail_w = cz_w - 2.0 * cz_margin_x
+
+                        if cz_avail_w <= 20.0:
+                            continue
+
+                        c_cursor_y = zone_cursors.get(candidate_zid, cz_box[1] + cz_margin_y)
+                        cz_avail_h = cz_box[3] - cz_margin_y - c_cursor_y
+
+                        if cz_avail_h <= 20.0:
+                            continue
+
+                        try:
+                            lines, f_size, line_h, block_w, block_h = compute_text_layout(
+                                text=text,
+                                avail_w=cz_avail_w,
+                                avail_h=cz_avail_h,
+                                preferred_font_size=scaled_min_font,
+                                min_font_size=max(10.0, scaled_min_font * 0.75),
+                            )
+                            chosen_layout = (lines, f_size, line_h, block_w, block_h, cz_box, cz_margin_x, cz_margin_y, cz_avail_w, cz_avail_h, c_cursor_y)
+                            chosen_zid = candidate_zid
+                            break
+                        except ValueError:
+                            continue
+
+                if chosen_layout is None:
+                    primary_box = zones_by_id[zid]["bbox"]
+                    primary_w = primary_box[2] - primary_box[0]
+                    primary_h = primary_box[3] - primary_box[1]
+                    primary_avail_w = primary_w - 2.0 * min(24.0 * (float(img_w) / 1024.0), primary_w * 0.12)
+                    primary_cursor = zone_cursors.get(zid, primary_box[1] + 20.0 * scale_factor)
+                    primary_avail_h = primary_box[3] - 20.0 * scale_factor - primary_cursor
+                    raise ValueError(
+                        f"Text '{text}' cannot fit in allocated space (avail_w={primary_avail_w:.1f}px, avail_h={primary_avail_h:.1f}px) "
+                        f"in zone '{zid}' {primary_box} on slide ({img_w}x{img_h})."
+                    )
+
+                lines, f_size, line_h, block_w, block_h, cz_box, cz_margin_x, cz_margin_y, cz_avail_w, cz_avail_h, c_cursor_y = chosen_layout
+
+                if chosen_zid != zid:
+                    evt["zone"] = chosen_zid
+                    evt["zone_fallback_applied"] = f"Migrated from {zid} to {chosen_zid}"
+                    zid = chosen_zid
+
+                zx1, zy1, zx2, zy2 = cz_box
+                zw = zx2 - zx1
+                zh = zy2 - zy1
+                evt["resolved_zone_bbox"] = cz_box
 
                 if has_manual_bbox:
                     pos_x = evt["resolved_bbox"][0]
                     pos_y = evt["resolved_bbox"][1]
                 elif evt.get("local_position"):
                     lx, ly = evt["local_position"]
+                    if 0.0 <= lx <= 1.0 and 0.0 <= ly <= 1.0:
+                        lx *= 100.0
+                        ly *= 100.0
                     suggested_y = zy1 + (ly / 100.0) * zh
                     suggested_x = zx1 + (lx / 100.0) * zw
-                    pos_y = max(current_y, suggested_y)
-                    pos_x = suggested_x
-                    evt["resolved_position"] = [round(pos_x, 1), round(pos_y, 1)]
-                    evt["resolved_bbox"] = [
-                        round(pos_x, 1),
-                        round(pos_y, 1),
-                        round(min(zx2 - margin_x, pos_x + block_w), 1),
-                        round(pos_y + block_h, 1),
-                    ]
+                    pos_y = max(c_cursor_y, min(suggested_y, zy2 - cz_margin_y - block_h))
+                    pos_x = max(zx1 + cz_margin_x, min(suggested_x, zx2 - cz_margin_x - block_w))
                 else:
-                    pos_x = zx1 + margin_x
-                    pos_y = current_y
-                    evt["resolved_position"] = [round(pos_x, 1), round(pos_y, 1)]
-                    evt["resolved_bbox"] = [
-                        round(pos_x, 1),
-                        round(pos_y, 1),
-                        round(min(zx2 - margin_x, pos_x + block_w), 1),
-                        round(pos_y + block_h, 1),
-                    ]
+                    pos_x = zx1 + cz_margin_x
+                    pos_y = c_cursor_y
+
+                evt["resolved_position"] = [round(pos_x, 1), round(pos_y, 1)]
+                evt["resolved_bbox"] = [
+                    round(pos_x, 1),
+                    round(pos_y, 1),
+                    round(min(zx2 - cz_margin_x, pos_x + block_w), 1),
+                    round(pos_y + block_h, 1),
+                ]
 
                 evt["font_size"] = round(f_size, 1)
                 evt["line_height"] = round(line_h, 1)
@@ -318,6 +440,13 @@ def resolve_and_validate(
                 paragraph_gap = max(14.0, f_size * 0.55)
                 zone_cursors[zid] = round(pos_y + block_h + paragraph_gap, 1)
 
+                # Requirement 2: Log values for every writing event
+                print(
+                    f"[WRITE_LAYOUT] Event '{evt['id']}': image=({img_w}x{img_h}), zone='{zid}', "
+                    f"zone_bbox={cz_box}, pos=({pos_x:.1f}, {pos_y:.1f}), avail=({cz_avail_w:.1f}x{cz_avail_h:.1f}), "
+                    f"text_dim=({block_w:.1f}x{block_h:.1f}), font={f_size:.1f}pt, lines={len(lines)}"
+                )
+
             elif etype == "draw":
                 if not evt.get("resolved_bbox"):
                     evt["resolved_bbox"] = zone_box
@@ -328,7 +457,23 @@ def resolve_and_validate(
     for evt in processed_events:
         bx1, by1, bx2, by2 = evt["resolved_bbox"]
 
-        # Check image boundaries
+        # Check if coordinates are normalized in [0, 1] and scale them to pixels
+        if all(0.0 <= float(v) <= 1.0 for v in [bx1, by1, bx2, by2]) and (bx2 > bx1 or by2 > by1):
+            bx1 = round(bx1 * img_w, 1)
+            by1 = round(by1 * img_h, 1)
+            bx2 = round(bx2 * img_w, 1)
+            by2 = round(by2 * img_h, 1)
+            evt["resolved_bbox"] = [bx1, by1, bx2, by2]
+
+        # Clamp minor subpixel rounding discrepancies within 2px tolerance
+        tol = 2.0
+        bx1 = max(0.0, bx1) if bx1 >= -tol else bx1
+        by1 = max(0.0, by1) if by1 >= -tol else by1
+        bx2 = min(float(img_w), bx2) if bx2 <= float(img_w) + tol else bx2
+        by2 = min(float(img_h), by2) if by2 <= float(img_h) + tol else by2
+        evt["resolved_bbox"] = [round(bx1, 1), round(by1, 1), round(bx2, 1), round(by2, 1)]
+
+        # Check image boundaries against actual dimensions
         if bx1 < 0.0 or by1 < 0.0 or bx2 > float(img_w) or by2 > float(img_h):
             raise ValueError(
                 f"Event '{evt['id']}' ({evt['type']}) resolved bbox {evt['resolved_bbox']} "
@@ -339,7 +484,7 @@ def resolve_and_validate(
         if evt["type"] == "write":
             zid = evt["zone"]
             zx1, zy1, zx2, zy2 = zones_by_id[zid]["bbox"]
-            if (bx1 < zx1 - 1.0) or (by1 < zy1 - 1.0) or (bx2 > zx2 + 1.0) or (by2 > zy2 + 1.0):
+            if (bx1 < zx1 - 2.0) or (by1 < zy1 - 2.0) or (bx2 > zx2 + 2.0) or (by2 > zy2 + 2.0):
                 raise ValueError(
                     f"Event '{evt['id']}' write bounding box {evt['resolved_bbox']} "
                     f"extends outside its allocated free zone '{zid}' {zones_by_id[zid]['bbox']}"
@@ -437,6 +582,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="Path to transcript JSON (default: build/transcript.json)",
     )
     parser.add_argument(
+        "--image",
+        default=None,
+        help="Path to slide image to detect dimensions dynamically",
+    )
+    parser.add_argument(
         "--sync-offset",
         type=float,
         default=DEFAULT_SYNC_OFFSET,
@@ -460,7 +610,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     # Determine default input path
     input_path = args.input
     if input_path is None:
-        if os.path.isfile("build/annotations.gemini.json"):
+        if os.path.isfile("build/annotations.gemini.json") and os.path.isfile("build/annotations.json"):
+            if os.path.getmtime("build/annotations.gemini.json") > os.path.getmtime("build/annotations.json"):
+                input_path = "build/annotations.gemini.json"
+            else:
+                input_path = "build/annotations.json"
+        elif os.path.isfile("build/annotations.gemini.json"):
             input_path = "build/annotations.gemini.json"
         else:
             input_path = "build/annotations.json"
@@ -471,12 +626,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         zones_data = load_json_file(args.free_zones, "Free Zones")
         transcript_data = load_json_file(args.transcript, "Transcript")
 
+        img_shape = None
+        if args.image and os.path.isfile(args.image):
+            im = cv2.imread(args.image)
+            if im is not None:
+                img_shape = (im.shape[1], im.shape[0])
+
         result = resolve_and_validate(
             events=annotations_data,
             regions=regions_data,
             zones=zones_data,
             transcript=transcript_data,
-            image_shape=(1024, 570),
+            image_shape=img_shape,
             sync_offset=args.sync_offset,
             min_event_duration=args.min_duration,
             min_write_gap=args.min_write_gap,
