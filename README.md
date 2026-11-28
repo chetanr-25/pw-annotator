@@ -248,6 +248,41 @@ Run the complete test suite across all modules:
 
 ---
 
+## Deployment on Render (Docker)
+
+PW-Annotator can be deployed directly to [Render](https://render.com) as a containerized Web Service using the included `Dockerfile` and `entrypoint.sh`.
+
+### 1. Render Service Configuration
+1. In the Render Dashboard, click **New +** and select **Web Service**.
+2. Connect your GitHub repository (`chetanr-25/pw-annotator`).
+3. Set **Runtime** to `Docker`.
+4. Choose **Instance Type**:
+   - **Recommended**: **Standard (2 GB RAM)** or higher.
+   - *Important*: The 512 MB Free Tier will encounter Out-Of-Memory (OOM) errors during simultaneous PyTorch + Whisper model execution.
+5. In **Environment Variables**, add:
+   - `GEMINI_API_KEY`: Your Google Gemini API key.
+   - `GEMINI_MODEL`: `gemini-3.5-flash` (or `gemini-2.5-flash`).
+6. In **Advanced Settings**, set the **Health Check Path** to:
+   - `/_stcore/health`
+7. Click **Create Web Service**.
+
+Render will automatically build the container, install system dependencies (`ffmpeg`, `cairo`), pre-cache the OCR and Whisper models, and route traffic to the assigned dynamic `$PORT`.
+
+### 2. Local Docker Execution
+To build and run the production container locally:
+```bash
+# Build the container image
+docker build -t pw-annotator .
+
+# Run the container locally
+docker run -p 8501:8501 \
+  -e GEMINI_API_KEY="your-gemini-api-key" \
+  pw-annotator
+```
+Access the application at `http://localhost:8501`.
+
+---
+
 ## Troubleshooting
 
 - **Class AVFFrameReceiver Duplicate Warning**: This benign macOS warning occurs when both OpenCV and PyAV bundle FFmpeg dynamic libraries. It does not affect execution or video generation.

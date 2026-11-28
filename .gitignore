@@ -4,6 +4,8 @@
 .env.*.local
 *.key
 *.pem
+*.bak
+*.bak.*
 
 # Python Virtual Environments
 .venv/

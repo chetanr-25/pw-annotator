@@ -1,0 +1,53 @@
+# Git
+.git
+.gitignore
+
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+*.bak
+*.bak.*
+
+# Local Python virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local generated video outputs & frame dumps
+output/
+tmp/
+temp/
+/tmp/
+
+# Ephemeral runtime cache and upload files
+build/temp_uploads/
+build/cache_manifest.json
+build/image_analysis.json
+build/annotations.gemini.json
+build/*.wav
+
+# IDE & OS-specific files
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Large test videos and QA dumps
+output/qa_phase8/
+output/*.mp4
+output/*.png
